@@ -17,6 +17,7 @@ import json
 import os
 import tempfile
 import threading
+import urllib.parse
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -231,8 +232,47 @@ def create_unattended_http_server(
             raw = self.rfile.read(length) if length > 0 else b"{}"
             return json.loads(raw.decode("utf-8") or "{}")
 
+        def _clean_route(self) -> str:
+            return urllib.parse.urlparse(self.path).path.rstrip("/")
+
+        def do_HEAD(self) -> None:  # noqa: N802
+            self.send_response(HTTPStatus.OK)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.end_headers()
+
         def do_GET(self) -> None:  # noqa: N802
-            if self.path in ("/", "/index.html"):
+            route = self._clean_route()
+
+            if route.endswith("/health") or route.endswith("/healthz"):
+                self._send_json(service.health())
+                return
+
+            if route.endswith("/v1/evolution/audit"):
+                self._send_json(service.export_audit_bundle())
+                return
+
+            if route.endswith("/api/state"):
+                if "season" not in observatory_cache:
+                    observatory_cache["season"] = build_live_season_payload(
+                        scale="large", inject_fault=True, enable_rollback=True
+                    )
+                self._send_json(observatory_cache["season"])
+                return
+
+            if route.endswith("/favicon.ico"):
+                self.send_response(HTTPStatus.NO_CONTENT)
+                self.end_headers()
+                return
+
+            # Serve Read-Only Observatory HTML for root, query-string URLs (/?__theme=...), and Studio proxy subpaths
+            accept = (self.headers.get("Accept") or "").lower()
+            if (
+                route in ("", "/index.html")
+                or route.endswith("/index.html")
+                or route.endswith("/gradio")
+                or route.endswith("/evogit-harness")
+                or "text/html" in accept
+            ):
                 body = _load_dashboard_html().encode("utf-8")
                 self.send_response(HTTPStatus.OK)
                 self.send_header("Content-Type", "text/html; charset=utf-8")
@@ -241,32 +281,17 @@ def create_unattended_http_server(
                 self.wfile.write(body)
                 return
 
-            if self.path == "/health":
-                self._send_json(service.health())
-                return
-
-            if self.path == "/v1/evolution/audit":
-                self._send_json(service.export_audit_bundle())
-                return
-
-            if self.path == "/api/state":
-                if "season" not in observatory_cache:
-                    observatory_cache["season"] = build_live_season_payload(
-                        scale="large", inject_fault=True, enable_rollback=True
-                    )
-                self._send_json(observatory_cache["season"])
-                return
-
             self.send_error(HTTPStatus.NOT_FOUND, "Endpoint not found")
 
         def do_POST(self) -> None:  # noqa: N802
+            route = self._clean_route()
             try:
                 payload = self._read_json()
             except Exception as exc:
                 self._send_json({"error": f"Invalid JSON: {exc}"}, HTTPStatus.BAD_REQUEST)
                 return
 
-            if self.path == "/v1/tasks/dispatch":
+            if route.endswith("/v1/tasks/dispatch"):
                 try:
                     out = service.dispatch_general_task(payload)
                     self._send_json(out)
@@ -274,7 +299,7 @@ def create_unattended_http_server(
                     self._send_json({"error": str(exc)}, HTTPStatus.BAD_REQUEST)
                 return
 
-            if self.path == "/v1/games/episode":
+            if route.endswith("/v1/games/episode"):
                 try:
                     out = service.dispatch_game_steps(payload)
                     self._send_json(out)
@@ -282,7 +307,7 @@ def create_unattended_http_server(
                     self._send_json({"error": str(exc)}, HTTPStatus.BAD_REQUEST)
                 return
 
-            if self.path == "/api/run":
+            if route.endswith("/api/run"):
                 try:
                     observatory_cache["season"] = build_live_season_payload(
                         provider=str(payload.get("provider", "simulated")),

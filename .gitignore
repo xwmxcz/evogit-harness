@@ -9,5 +9,6 @@ venv/
 .pytest_cache/
 .evogit_state/
 .evogit_desktop/
+.ms_upload_cache
 benchmarks/results/*.tmp
 .env

@@ -385,6 +385,37 @@ class EvoGitHarnessTests(unittest.TestCase):
         rolled = [c for c in harness.version_tree.commits if c.status == "ROLLED_BACK"]
         self.assertGreaterEqual(len(rolled), 1)
 
+    def test_studio_proxy_querystring_and_subpath_routing(self) -> None:
+        import threading
+        import urllib.request
+        from evogit_harness.server.service import create_unattended_http_server
+
+        with tempfile.TemporaryDirectory() as tmp:
+            svc = UnattendedHarnessService(
+                backend=_UnattendedDispatchTestBackend(),
+                state_dir=Path(tmp) / "srv_state",
+            )
+            httpd = create_unattended_http_server(svc, host="127.0.0.1", port=0)
+            port = httpd.server_address[1]
+            t = threading.Thread(target=httpd.serve_forever, daemon=True)
+            t.start()
+            try:
+                for path in (
+                    "/?__theme=light&__sign=xyz",
+                    "/api/v1/studio/ChenWen0917/evogit-harness/gradio/?__theme=light",
+                    "/api/v1/studio/ChenWen0917/evogit-harness/gradio/api/state",
+                    "/api/v1/studio/ChenWen0917/evogit-harness/gradio/health",
+                ):
+                    req = urllib.request.Request(
+                        f"http://127.0.0.1:{port}{path}",
+                        headers={"Accept": "text/html,application/json"},
+                    )
+                    with urllib.request.urlopen(req, timeout=10) as resp:
+                        self.assertEqual(resp.status, 200)
+            finally:
+                httpd.shutdown()
+                httpd.server_close()
+
     def test_workspace_toolset_safety_and_diff(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

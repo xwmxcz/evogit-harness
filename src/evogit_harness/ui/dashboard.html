@@ -204,8 +204,13 @@
   </main>
 
   <script>
+    function apiUrl(endpoint) {
+      const cleanPath = window.location.pathname.replace(/\/index\.html$/, '').replace(/\/+$/, '');
+      return `${cleanPath}/${endpoint}`.replace(/^\/+/, '/');
+    }
+
     async function loadInitial() {
-      const res = await fetch('/api/state');
+      const res = await fetch(apiUrl('api/state'));
       const data = await res.json();
       renderAll(data);
     }
@@ -222,7 +227,7 @@
       btn.disabled = true;
       btn.textContent = provider === 'openai' ? '正在调用真实大模型推演赛季 (约25-50秒)...' : '赛季推演中...';
       try {
-        const res = await fetch('/api/run', {
+        const res = await fetch(apiUrl('api/run'), {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
