@@ -104,8 +104,10 @@ class ContextBudgetCompiler:
             mode_note,
             (
                 "OUTPUT CONTRACT: Respond with ONLY a valid JSON object:\n"
-                '{"thought": "<brief reasoning>", "skill": "<skill_name or null>", '
-                '"skill_input": {}, "action": "<one legal action>", "action_args": {}}'
+                '{"thought": "<brief reasoning>", "skill": "<verified_skill_name or null>", '
+                '"skill_input": {"<arg>": <val>}, "action": "<one legal action>", "action_args": {}}\n'
+                "TIP: When a Verified Executable Skill matches a calculation or rule check, set 'skill' and "
+                "'skill_input'—the harness will execute it and feed its exact return value back to you!"
             ),
         ]
         system_prompt = "\n\n".join(system_lines)

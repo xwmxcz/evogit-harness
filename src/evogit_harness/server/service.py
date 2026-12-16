@@ -28,7 +28,7 @@ from ..adapters.general_task import GeneralWorkspaceTaskSession
 from ..evolution.harness import EvoGitHarness, StepOutcome
 from ..llm.client import LLMBackend, LLMResponse, OpenAICompatibleClient
 from ..types import EnvironmentSpec
-from ..ui.server import _load_dashboard_html, build_live_season_payload
+from ..ui.server import LiveObservatoryController, _load_dashboard_html, build_live_season_payload
 
 
 class _StandbyNoKeyBackend:
@@ -215,7 +215,7 @@ def create_unattended_http_server(
     port: int = 7860,
 ) -> ThreadingHTTPServer:
     """Create the HTTP server hosting both Unattended Dispatch APIs and Read-Only Observatory."""
-    observatory_cache: dict[str, Any] = {}
+    obs_ctrl = LiveObservatoryController()
 
     class Handler(BaseHTTPRequestHandler):
         def _send_json(self, data: Any, status: int = HTTPStatus.OK) -> None:
@@ -252,11 +252,7 @@ def create_unattended_http_server(
                 return
 
             if route.endswith("/api/state"):
-                if "season" not in observatory_cache:
-                    observatory_cache["season"] = build_live_season_payload(
-                        scale="large", inject_fault=True, enable_rollback=True
-                    )
-                self._send_json(observatory_cache["season"])
+                self._send_json(obs_ctrl.get_state())
                 return
 
             if route.endswith("/favicon.ico"):
@@ -307,9 +303,14 @@ def create_unattended_http_server(
                     self._send_json({"error": str(exc)}, HTTPStatus.BAD_REQUEST)
                 return
 
+            if route.endswith("/api/run_async"):
+                ok, msg = obs_ctrl.start_run_async(payload)
+                self._send_json({"ok": ok, "message": msg}, HTTPStatus.OK if ok else HTTPStatus.CONFLICT)
+                return
+
             if route.endswith("/api/run"):
                 try:
-                    observatory_cache["season"] = build_live_season_payload(
+                    res_payload = build_live_season_payload(
                         provider=str(payload.get("provider", "simulated")),
                         scale=str(payload.get("scale", "large")),
                         inject_fault=bool(payload.get("inject_fault", True)),
@@ -319,7 +320,7 @@ def create_unattended_http_server(
                         model_name=payload.get("model_name"),
                         episode_count=int(payload.get("episode_count", 12)),
                     )
-                    self._send_json(observatory_cache["season"])
+                    self._send_json(res_payload)
                 except Exception as exc:
                     self._send_json({"error": str(exc)}, HTTPStatus.BAD_REQUEST)
                 return

@@ -377,6 +377,35 @@ class EvoGitHarness:
                     parsed["action"] = cand_act
                 if isinstance(res.get("action_args"), dict):
                     parsed["action_args"] = res["action_args"]
+            elif ok:
+                # Two-phase Tool-Use Feedback: feed exact Python skill return value back to the real LLM!
+                followup_msgs = [
+                    {"role": "system", "content": compiled_system},
+                    {"role": "user", "content": compiled_user},
+                    {"role": "assistant", "content": resp.content},
+                    {
+                        "role": "user",
+                        "content": (
+                            f"[VERIFIED SKILL RESULT] `{skill_name}` executed cleanly and returned: {res!r}\n"
+                            "Now emit ONLY the final JSON decision incorporating this exact computed value "
+                            '(set "skill": null): {"thought": "...", "skill": null, "skill_input": {}, '
+                            '"action": "<legal_action>", "action_args": {...}}'
+                        ),
+                    },
+                ]
+                try:
+                    resp2 = self.backend.complete(
+                        followup_msgs, temperature=0.05, max_tokens=256, json_mode=True
+                    )
+                    parsed2 = extract_json_object(resp2.content)
+                    if parsed2.get("action"):
+                        parsed["action"] = parsed2["action"]
+                    if isinstance(parsed2.get("action_args"), dict):
+                        parsed["action_args"] = parsed2["action_args"]
+                    if parsed2.get("thought"):
+                        thought = f"{thought} -> [Skill {skill_name}={res!r}] {parsed2['thought']}"
+                except Exception:
+                    pass
 
         action = str(parsed.get("action", "")).strip()
         action_args = parsed.get("action_args") if isinstance(parsed.get("action_args"), dict) else {}

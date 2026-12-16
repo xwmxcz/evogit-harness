@@ -87,7 +87,10 @@ try:
         fn = ns[payload["fn_name"]]
         kwargs = payload.get("kwargs") or {}
         if isinstance(kwargs, dict):
-            out = fn(**kwargs)
+            try:
+                out = fn(**kwargs)
+            except TypeError:
+                out = fn(*kwargs.values())
         elif isinstance(kwargs, list):
             out = fn(*kwargs)
         else:

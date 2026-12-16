@@ -134,13 +134,13 @@
       <p>Read-Only Audit Console · Shared Persistent Memory (Tasks 70% + AGX Games 30%), Self-Modified Meta-Code Diffs &amp; Objective Canary Rollback</p>
     </div>
     <div class="controls">
-      <label>模式:
+      <label>引擎模式:
         <select id="providerSel" onchange="toggleLiveInputs()">
-          <option value="simulated">离线模拟器 (Simulated)</option>
-          <option value="openai">🟢 真实大模型 (ModelScope / OpenAI API)</option>
+          <option value="openai" selected>🟢 真实大模型实测 (ModelScope Live API)</option>
+          <option value="simulated">离线快速模拟器 (Simulated)</option>
         </select>
       </label>
-      <span id="simControls">
+      <span id="simControls" style="display:none">
         <label>Scale:
           <select id="scaleSel">
             <option value="small">Small Tier</option>
@@ -150,16 +150,16 @@
         </label>
         <label class="chk" style="display:inline-flex;margin-left:8px"><input type="checkbox" id="faultChk" checked /> 注入第3轮劣化补丁</label>
       </span>
-      <span id="liveControls" style="display:none;gap:8px;align-items:center;flex-wrap:wrap">
+      <span id="liveControls" style="display:inline-flex;gap:8px;align-items:center;flex-wrap:wrap">
         <input id="apiBaseInp" type="text" value="https://api-inference.modelscope.cn/v1" placeholder="API Base URL" style="background:var(--panel-alt);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:6px 9px;width:230px;font-size:12px" />
         <select id="modelInp" style="background:var(--panel-alt);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:6px 9px;font-size:12px">
           <option value="Qwen/Qwen4-35B-A3B" selected>Qwen/Qwen4-35B-A3B (魔搭免费高速)</option>
           <option value="Qwen/Qwen3.8-Flash-Next">Qwen/Qwen3.8-Flash-Next (轻量极速)</option>
         </select>
-        <input id="apiKeyInp" type="password" placeholder="Token (服务端已配置可留空)" style="background:var(--panel-alt);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:6px 9px;width:190px;font-size:12px" />
+        <input id="apiKeyInp" type="password" placeholder="Token (服务端已配置可留空)" style="background:var(--panel-alt);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:6px 9px;width:180px;font-size:12px" />
       </span>
-      <label class="chk"><input type="checkbox" id="rbChk" checked /> 启用 Canary 自动回退</label>
-      <button class="primary" id="runBtn" onclick="runSeason()">运行跨领域自进化赛季</button>
+      <label class="chk"><input type="checkbox" id="rbChk" checked /> 启用多分支防退化门禁</label>
+      <button class="primary" id="runBtn" onclick="runSeason()">实时运行并逐局绘制曲线</button>
     </div>
   </header>
 
@@ -209,10 +209,34 @@
       return `${cleanPath}/${endpoint}`.replace(/^\/+/, '/');
     }
 
+    let pollTimer = null;
+
     async function loadInitial() {
       const res = await fetch(apiUrl('api/state'));
       const data = await res.json();
       renderAll(data);
+      if (data.running && !pollTimer) {
+        pollTimer = setInterval(pollLiveProgress, 2000);
+      }
+    }
+
+    async function pollLiveProgress() {
+      const res = await fetch(apiUrl('api/state'));
+      const data = await res.json();
+      renderAll(data);
+      const btn = document.getElementById('runBtn');
+      if (data.running) {
+        btn.disabled = true;
+        btn.textContent = data.running_status || '真实模型逐局推演中...';
+      } else {
+        clearInterval(pollTimer);
+        pollTimer = null;
+        btn.disabled = false;
+        btn.textContent = '实时运行并逐局绘制曲线';
+        if (data.last_error) {
+          alert('运行出错: ' + data.last_error);
+        }
+      }
     }
 
     function toggleLiveInputs() {
@@ -225,31 +249,30 @@
       const btn = document.getElementById('runBtn');
       const provider = document.getElementById('providerSel').value;
       btn.disabled = true;
-      btn.textContent = provider === 'openai' ? '正在调用真实大模型推演赛季 (约25-50秒)...' : '赛季推演中...';
-      try {
-        const res = await fetch(apiUrl('api/run'), {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            provider,
-            scale: document.getElementById('scaleSel').value,
-            inject_fault: document.getElementById('faultChk').checked,
-            enable_rollback: document.getElementById('rbChk').checked,
-            api_base: document.getElementById('apiBaseInp').value.trim(),
-            model_name: document.getElementById('modelInp').value.trim(),
-            api_key: document.getElementById('apiKeyInp').value.trim(),
-            episode_count: provider === 'openai' ? 6 : 12,
-          }),
-        });
-        const data = await res.json();
-        if (!res.ok || data.error) {
-          alert('运行出错: ' + (data.error || res.statusText));
-          return;
-        }
-        renderAll(data);
-      } finally {
+      btn.textContent = provider === 'openai' ? '正在启动真实模型实时逐局推演...' : '赛季推演中...';
+      const res = await fetch(apiUrl('api/run_async'), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          provider,
+          scale: document.getElementById('scaleSel').value,
+          inject_fault: document.getElementById('faultChk').checked,
+          enable_rollback: document.getElementById('rbChk').checked,
+          api_base: document.getElementById('apiBaseInp').value.trim(),
+          model_name: document.getElementById('modelInp').value.trim(),
+          api_key: document.getElementById('apiKeyInp').value.trim(),
+          episode_count: provider === 'openai' ? 6 : 12,
+        }),
+      });
+      const out = await res.json();
+      if (!res.ok) {
         btn.disabled = false;
-        btn.textContent = '运行跨领域自进化赛季';
+        btn.textContent = '实时运行并逐局绘制曲线';
+        alert(out.message || '启动失败');
+        return;
+      }
+      if (!pollTimer) {
+        pollTimer = setInterval(pollLiveProgress, 1800);
       }
     }
 
@@ -262,9 +285,12 @@
       const blindWin = avg(blindEps.map(e => e.success ? 1 : 0)) * 100;
       const rollbacks = data.commits.filter(c => c.status === 'ROLLED_BACK').length;
 
+      const liveTag = data.is_real_model ? '🟢 真模型实测' : '⚪ 离线模拟';
+      const fMean = avg(eps.map(e => e.frozen_reward));
+      const gain = evoMean - fMean;
       document.getElementById('kpis').innerHTML = `
-        <div class="kpi"><div class="label">当前引擎 / 探针标定档位</div><div class="val" style="color:var(--accent);font-size:18px">${data.model_label || data.scale} · ${data.detected_tier.toUpperCase()}</div></div>
-        <div class="kpi"><div class="label">EvoGit 赛季均分</div><div class="val" style="color:var(--green)">${evoMean >= 0 ? '+' : ''}${evoMean.toFixed(3)}</div></div>
+        <div class="kpi"><div class="label">${liveTag} · 探针档位</div><div class="val" style="color:var(--accent);font-size:16px">${data.model_label || data.scale} (${data.detected_tier.toUpperCase()})</div></div>
+        <div class="kpi"><div class="label">EvoGit 均分 (相对冻结基线提升)</div><div class="val" style="color:var(--green)">${evoMean >= 0 ? '+' : ''}${evoMean.toFixed(3)} <span style="font-size:13px;color:var(--amber)">(${gain >= 0 ? '+' : ''}${gain.toFixed(3)})</span></div></div>
         <div class="kpi"><div class="label">总体任务/对局胜率</div><div class="val">${winRate.toFixed(1)}%</div></div>
         <div class="kpi"><div class="label">未知盲测新游戏胜率</div><div class="val" style="color:var(--purple)">${blindWin.toFixed(1)}%</div></div>
         <div class="kpi"><div class="label">自合成沙箱技能 / 自动回退</div><div class="val">${data.skills.filter(s=>s.active).length} / <span style="color:var(--red)">${rollbacks}</span></div></div>
