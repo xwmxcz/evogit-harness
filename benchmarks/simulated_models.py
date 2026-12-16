@@ -63,7 +63,18 @@ class SimulatedScaleLLM:
             # Large solves both -> classified as LARGE
             return LLMResponse(content='{"final_x": 8, "invariant_holds": false}', latency_ms=45.0, model_name=self.model_name)
 
-        # 2. Reflection calls
+        # 2. Sleep Memory Consolidator calls
+        if "Sleep Memory Consolidator" in sys_text:
+            sleep_obj = {
+                "consolidated_playbooks": [
+                    "Across software pipelines and unfamiliar arenas, execute low-cost diagnostic probes and validate preconditions before committing irreversible state transitions."
+                ],
+                "concept_tags": ["probe_before_commit", "prerequisite_invariant", "exact_code_offload"],
+                "prune_memory_ids": [],
+            }
+            return LLMResponse(content=json.dumps(sleep_obj), latency_ms=18.0, model_name=self.model_name)
+
+        # 3. Reflection calls
         if "Causal Reflector" in sys_text:
             return self._handle_reflection(usr_text)
 

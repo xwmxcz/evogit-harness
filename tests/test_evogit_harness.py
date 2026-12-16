@@ -260,7 +260,8 @@ class EvoGitHarnessTests(unittest.TestCase):
             if scale == "small":
                 self.assertEqual(evogit.rollbacks_triggered, 0)
             else:
-                self.assertGreaterEqual(evogit.rollbacks_triggered, 1)
+                # Protected by either Pre-Commit Offline Replay Gate OR Online Canary Auto-Rollback!
+                self.assertGreaterEqual(evogit.replay_blocks + evogit.rollbacks_triggered, 1)
 
     def test_unattended_modelscope_dispatch_shared_memory(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -301,7 +302,88 @@ class EvoGitHarnessTests(unittest.TestCase):
         self.assertEqual(payload["detected_tier"], "large")
         self.assertEqual(len(payload["episodes"]), 12)
         self.assertTrue(any("meta/" in c.get("code_diff", "") for c in payload["commits"]))
-        self.assertTrue(any(c["status"] == "ROLLED_BACK" for c in payload["commits"]))
+
+    def test_cross_domain_semantic_vector_zero_lexical_overlap(self) -> None:
+        store = HierarchicalMemoryStore()
+        target = store.add(
+            MemoryKind.META_PLAYBOOK,
+            "服务端接口报 429 限流超时后应采用指数退避等待重试",
+            domain_tag="*",
+            episode_index=1,
+        )
+        noise = store.add(
+            MemoryKind.META_PLAYBOOK,
+            "输出结构必须符合严格 JSON 字段规范",
+            domain_tag="*",
+            episode_index=1,
+        )
+        hits = store.retrieve(
+            "盲测游戏主炮进入冷却期无法连续开火怎么安排节奏",
+            domain_tag="unseen_game",
+            current_episode=5,
+            limit=2,
+        )
+        self.assertEqual(hits[0].memory_id, target.memory_id)
+        self.assertNotEqual(hits[0].memory_id, noise.memory_id)
+
+    def test_darwinian_multi_branch_ucb_selection_and_pruning(self) -> None:
+        base_cfg = HarnessPolicyConfig()
+        tree = EvolutionGitTree(
+            initial_config=base_cfg,
+            canary_window=1,
+            degradation_margin=0.15,
+            max_active_branches=3,
+        )
+        root_id = tree.head_id
+        tree.record_outcome_and_check_canary(reward=0.90, malformed_outputs=0, domain="ops", episode_success=True)
+
+        # Fork structural challenger branch B1
+        cfg_b1 = base_cfg.clone()
+        cfg_b1.exploration_rate = 0.10
+        ok1, _, b1 = tree.commit(cfg_b1, [], episode_index=2, message="branch1: conservative exploration")
+        self.assertTrue(ok1)
+        # Both root trunk and challenger B1 stay ACTIVE in Darwinian population!
+        self.assertEqual(len(tree.active_branches), 2)
+
+        # UCB prioritizes untried challenger B1 immediately
+        chosen = tree.select_branch_ucb()
+        self.assertEqual(chosen.commit_id, b1.commit_id)
+        tree.record_outcome_and_check_canary(reward=1.25, malformed_outputs=0, domain="ops", episode_success=True)
+
+        # Fork terrible branch B2 -> gets pruned by Canary while B1 & root survive!
+        cfg_b2 = base_cfg.clone()
+        cfg_b2.exploration_rate = 0.55
+        ok2, _, b2 = tree.commit(cfg_b2, [], episode_index=3, message="branch2: reckless exploration")
+        self.assertTrue(ok2)
+        self.assertEqual(len(tree.active_branches), 3)
+        rb, failed, _ = tree.record_outcome_and_check_canary(
+            reward=-0.50, malformed_outputs=0, domain="ops", episode_success=False
+        )
+        self.assertTrue(rb)
+        self.assertEqual(failed.commit_id, b2.commit_id)
+        # Best surviving branch B1 (1.25 > 0.90) becomes active HEAD!
+        self.assertEqual(tree.head_id, b1.commit_id)
+        self.assertIn(root_id, [b.commit_id for b in tree.active_branches])
+
+    def test_intrinsic_critic_unlabeled_closed_season_rollback(self) -> None:
+        from benchmarks.environments import OpsPipelineRepairEnv
+
+        # Disable pre-commit replay gate so toxic patch reaches online execution in 100% UNLABELED reward mode
+        harness = EvoGitHarness(
+            backend=SimulatedScaleLLM("large", inject_fault_on_reflection=2),
+            canary_window=1,
+            enable_replay_gate=False,
+        )
+        for seed in (1, 2, 3, 4):
+            harness.run_episode(
+                OpsPipelineRepairEnv(seed),
+                max_steps=6,
+                enable_rsi=True,
+                enable_rollback=True,
+                unlabeled_reward=True,  # Zero external ground-truth rewards exposed!
+            )
+        rolled = [c for c in harness.version_tree.commits if c.status == "ROLLED_BACK"]
+        self.assertGreaterEqual(len(rolled), 1)
 
     def test_workspace_toolset_safety_and_diff(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

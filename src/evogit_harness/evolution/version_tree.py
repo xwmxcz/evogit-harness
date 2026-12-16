@@ -1,17 +1,19 @@
-"""Git-like transactional self-modification version tree with Objective Canary Auto-Rollback.
+"""Darwinian Multi-Branch Git Evolution Tree with UCB1 Selection & Domain-Aware Canary Rollback.
 
-Implements Topic 4.3 Dimension ⑦ (Self-Modification & Autonomous Degradation Rollback):
-- Versions prompts/budgets (`config_snapshot`), synthesized skills (`active_skills`),
-  AND the Harness's own Python meta-modules (`meta_code_snapshot`: memory_scorer,
-  action_strategy, reflection_workflow) with unified Git diffs (`code_diff`).
-- 100% autonomous Canary monitor driven strictly by objective environment signals
-  (reward moving window + malformed/tool fault spikes) with zero human intervention.
+Upgrades linear self-modification into a multi-branch evolutionary population:
+- Additive skill-only commits advance their branch cleanly.
+- Structural prompt or meta-code mutations (`memory_scorer`, `action_strategy`,
+  `reflection_workflow`) fork a competing ACTIVE branch alongside the stable trunk!
+- `select_branch_ucb()` allocates episodes across active branches via UCB1 bandit selection.
+- Domain-aware Canary / Intrinsic Critic automatically prunes (`ROLLED_BACK`) losing
+  mutations and promotes winning lineages.
 """
 
 from __future__ import annotations
 
 import hashlib
 import json
+import math
 from pathlib import Path
 from typing import Any
 
@@ -20,7 +22,7 @@ from .meta_components import compute_meta_diff, default_meta_code_snapshot
 
 
 class EvolutionGitTree:
-    """Version control engine for prompt, skill, and meta-component code evolution."""
+    """Multi-branch Darwinian version control engine for prompt, skill, and meta-code RSI."""
 
     def __init__(
         self,
@@ -29,12 +31,15 @@ class EvolutionGitTree:
         storage_path: Path | None = None,
         canary_window: int = 2,
         degradation_margin: float = 0.15,
+        max_active_branches: int = 3,
     ) -> None:
         self.storage_path = storage_path
         self.canary_window = canary_window
         self.degradation_margin = degradation_margin
+        self.max_active_branches = max(1, max_active_branches)
         self._commits: dict[str, EvolutionCommit] = {}
         self._order: list[str] = []
+        self._active_branch_ids: list[str] = []
         self._blacklisted_hashes: set[str] = set()
         self._domain_rewards: dict[str, list[float]] = {}
         self.head_id: str = ""
@@ -55,6 +60,7 @@ class EvolutionGitTree:
             )
             self._commits[root.commit_id] = root
             self._order.append(root.commit_id)
+            self._active_branch_ids = [root.commit_id]
             self.head_id = root.commit_id
             self.save()
 
@@ -66,6 +72,10 @@ class EvolutionGitTree:
     def commits(self) -> list[EvolutionCommit]:
         return [self._commits[cid] for cid in self._order]
 
+    @property
+    def active_branches(self) -> list[EvolutionCommit]:
+        return [self._commits[cid] for cid in self._active_branch_ids if cid in self._commits]
+
     def current_config(self) -> HarnessPolicyConfig:
         return HarnessPolicyConfig.from_dict(self.head.config_snapshot)
 
@@ -73,6 +83,34 @@ class EvolutionGitTree:
         snap = default_meta_code_snapshot()
         snap.update(self.head.meta_code_snapshot or {})
         return snap
+
+    def select_branch_ucb(self, exploration_c: float = 0.30) -> EvolutionCommit:
+        """Select the active evolutionary branch for the next episode using UCB1."""
+        self._sync_active_branch_list()
+        if len(self._active_branch_ids) <= 1:
+            self.head_id = self._active_branch_ids[0]
+            return self.head
+
+        total_trials = sum(len(self._commits[cid].window_rewards) for cid in self._active_branch_ids)
+        best_cid = self.head_id
+        best_ucb = -1e9
+
+        for cid in self._active_branch_ids:
+            node = self._commits[cid]
+            n_i = len(node.window_rewards)
+            if n_i == 0:
+                # Prioritize evaluating newly forked challenger branch immediately
+                best_cid = cid
+                break
+            bonus = exploration_c * math.sqrt(math.log(1.0 + max(1, total_trials)) / n_i)
+            ucb = node.mean_reward + bonus
+            if ucb > best_ucb:
+                best_ucb = ucb
+                best_cid = cid
+
+        self.head_id = best_cid
+        self.save()
+        return self.head
 
     def validate_candidate(
         self,
@@ -108,7 +146,7 @@ class EvolutionGitTree:
         message: str,
         new_meta_code: dict[str, str] | None = None,
     ) -> tuple[bool, str, EvolutionCommit]:
-        """Validate and commit a new harness config, skill set, and/or rewritten meta-code."""
+        """Validate and commit (or fork a competing Darwinian branch for structural mutations)."""
         prev_meta = self.current_meta_code()
         merged_meta = dict(prev_meta)
         if new_meta_code:
@@ -139,8 +177,14 @@ class EvolutionGitTree:
         )
 
         parent = self.head
-        if parent.status == "ACTIVE":
-            parent.status = "SUPERSEDED"
+        is_structural_mutation = any(c != "skill_library" for c in modified_comps)
+
+        # Pure additive verified skill -> fast-forward parent; structural mutation -> fork competing branch!
+        if not is_structural_mutation or self.max_active_branches <= 1:
+            if parent.status == "ACTIVE":
+                parent.status = "SUPERSEDED"
+            if parent.commit_id in self._active_branch_ids:
+                self._active_branch_ids.remove(parent.commit_id)
 
         node = self._make_commit(
             parent_id=parent.commit_id,
@@ -154,6 +198,17 @@ class EvolutionGitTree:
         )
         self._commits[node.commit_id] = node
         self._order.append(node.commit_id)
+        self._active_branch_ids.append(node.commit_id)
+
+        # Enforce population cap by retiring weakest evaluated branch
+        while len(self._active_branch_ids) > self.max_active_branches:
+            candidates_to_retire = [
+                cid for cid in self._active_branch_ids[:-1] if len(self._commits[cid].window_rewards) >= 1
+            ] or [self._active_branch_ids[0]]
+            weakest_cid = min(candidates_to_retire, key=lambda c: self._commits[c].mean_reward)
+            self._commits[weakest_cid].status = "SUPERSEDED"
+            self._active_branch_ids.remove(weakest_cid)
+
         self.head_id = node.commit_id
         self.save()
         return True, "committed", node
@@ -167,11 +222,7 @@ class EvolutionGitTree:
         episode_success: bool | None = None,
         enable_rollback: bool = True,
     ) -> tuple[bool, EvolutionCommit | None, str]:
-        """Record objective episode metrics on HEAD and automatically revert if Canary fails.
-
-        Uses domain-aware baseline comparison so transitioning from a high-ceiling task
-        domain (+1.25) to a lower-ceiling game domain (+1.03) never causes false rollbacks.
-        """
+        """Record objective/intrinsic episode metrics on HEAD and prune branch if Canary fails."""
         head = self.head
         prior_domain_hist = list(self._domain_rewards.get(domain, []))
         head.window_rewards.append(round(reward, 4))
@@ -197,7 +248,7 @@ class EvolutionGitTree:
                 f"Canary structural fault: errors={malformed_outputs} "
                 f"(parent_baseline={parent_err_baseline:.2f})"
             )
-        # Trigger 2: Domain-aware objective reward regression
+        # Trigger 2: Domain-aware objective/intrinsic reward regression
         elif len(head.window_rewards) >= self.canary_window and len(parent.window_rewards) >= 1:
             if prior_domain_hist:
                 domain_baseline = sum(prior_domain_hist) / len(prior_domain_hist)
@@ -228,9 +279,13 @@ class EvolutionGitTree:
             self.save()
             return False, None, ""
 
+        # Prune failed branch & switch HEAD to best surviving branch (or restore parent)
         failed_commit = head
         failed_commit.status = "ROLLED_BACK"
         failed_commit.rollback_reason = rollback_reason
+        if failed_commit.commit_id in self._active_branch_ids:
+            self._active_branch_ids.remove(failed_commit.commit_id)
+
         bad_cfg = HarnessPolicyConfig.from_dict(failed_commit.config_snapshot)
         bad_meta = default_meta_code_snapshot()
         bad_meta.update(failed_commit.meta_code_snapshot or {})
@@ -238,28 +293,53 @@ class EvolutionGitTree:
             self._fingerprint(bad_cfg, failed_commit.active_skills, bad_meta)
         )
 
-        parent.status = "ACTIVE"
-        self.head_id = parent.commit_id
+        if parent.status != "ROLLED_BACK" and parent.commit_id not in self._active_branch_ids:
+            parent.status = "ACTIVE"
+            self._active_branch_ids.append(parent.commit_id)
+
+        self._sync_active_branch_list()
+        best_survivor = max(
+            self._active_branch_ids,
+            key=lambda cid: self._commits[cid].mean_reward,
+        )
+        self.head_id = best_survivor
         self.save()
         return True, failed_commit, rollback_reason
 
     def format_log(self) -> str:
-        """Render readable Git-style evolution & rollback audit log."""
+        """Render readable Multi-Branch Git evolution & rollback audit log."""
         lines: list[str] = []
+        active_set = set(self._active_branch_ids)
         for cid in reversed(self._order):
             c = self._commits[cid]
-            head_marker = " (HEAD)" if cid == self.head_id else ""
+            markers: list[str] = []
+            if cid == self.head_id:
+                markers.append("HEAD")
+            elif cid in active_set:
+                markers.append("BRANCH")
+            tag_str = f" ({','.join(markers)})" if markers else ""
             symbol = "*" if c.status == "ACTIVE" else ("x" if c.status == "ROLLED_BACK" else "o")
             comps = ",".join(c.modified_components) if c.modified_components else "init"
             lines.append(
-                f"{symbol} {c.commit_id}{head_marker} [{c.status}] ep={c.episode_index} "
-                f"mean_reward={c.mean_reward:.3f} n={len(c.window_rewards)} "
+                f"{symbol} {c.commit_id}{tag_str} [parent={c.parent_id or 'root'} | {c.status}] "
+                f"ep={c.episode_index} mean_reward={c.mean_reward:.3f} n={len(c.window_rewards)} "
                 f"skills={len(c.active_skills)} touched=[{comps}]"
             )
             lines.append(f"    msg: {c.message}")
             if c.rollback_reason:
                 lines.append(f"    revert: {c.rollback_reason}")
         return "\n".join(lines)
+
+    def _sync_active_branch_list(self) -> None:
+        self._active_branch_ids = [
+            cid for cid in self._active_branch_ids if cid in self._commits and self._commits[cid].status == "ACTIVE"
+        ]
+        if not self._active_branch_ids:
+            for cid in reversed(self._order):
+                if self._commits[cid].status != "ROLLED_BACK":
+                    self._commits[cid].status = "ACTIVE"
+                    self._active_branch_ids = [cid]
+                    break
 
     def _make_commit(
         self,
@@ -308,7 +388,9 @@ class EvolutionGitTree:
         payload: dict[str, Any] = {
             "head_id": self.head_id,
             "order": self._order,
+            "active_branch_ids": self._active_branch_ids,
             "blacklisted_hashes": sorted(self._blacklisted_hashes),
+            "domain_rewards": self._domain_rewards,
             "commits": {cid: c.to_dict() for cid, c in self._commits.items()},
         }
         self.storage_path.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
@@ -319,7 +401,9 @@ class EvolutionGitTree:
         raw = json.loads(self.storage_path.read_text(encoding="utf-8"))
         self.head_id = raw["head_id"]
         self._order = list(raw["order"])
+        self._active_branch_ids = list(raw.get("active_branch_ids") or [self.head_id])
         self._blacklisted_hashes = set(raw.get("blacklisted_hashes", []))
+        self._domain_rewards = dict(raw.get("domain_rewards", {}))
         self._commits = {
             cid: EvolutionCommit.from_dict(cdata) for cid, cdata in raw["commits"].items()
         }

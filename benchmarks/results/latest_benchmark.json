@@ -10,7 +10,10 @@
     "blind_game_success_rate": 0.0,
     "skills_learned": 0,
     "rollbacks_triggered": 0,
-    "git_log": "* c000_ad10fb (HEAD) [ACTIVE] ep=0 mean_reward=-0.933 n=12 skills=0 touched=[init]\n    msg: init: calibrated clean baseline harness & meta-modules"
+    "replay_blocks": 0,
+    "sleep_cycles": 0,
+    "active_branches": 1,
+    "git_log": "* c000_ad10fb (HEAD) [parent=root | ACTIVE] ep=0 mean_reward=-0.933 n=12 skills=0 touched=[init]\n    msg: init: calibrated clean baseline harness & meta-modules"
   },
   {
     "method": "Naive RSI (Unchecked)",
@@ -23,7 +26,10 @@
     "blind_game_success_rate": 0.0,
     "skills_learned": 2,
     "rollbacks_triggered": 0,
-    "git_log": "* c004_5297f8 (HEAD) [ACTIVE] ep=9 mean_reward=-0.550 n=3 skills=2 touched=[skill_library]\n    msg: evolve(unseen_blind_game): +skills(calc_resonance_key) | Analyzed causal chain between probing/prerequisites and terminal rew\no c003_e95421 [SUPERSEDED] ep=5 mean_reward=-1.450 n=4 skills=1 touched=[memory_scorer]\n    msg: evolve(agx_multiplayer_game): meta_code(memory_scorer) | Analyzed causal chain between probing/prerequisites and terminal rew\no c002_bb7acc [SUPERSEDED] ep=3 mean_reward=-1.125 n=2 skills=1 touched=[action_strategy,policy_config]\n    msg: evolve(general_ops_code): meta_code(action_strategy) cfg(system_directive,cold_start_probe_steps) | Hypothesizing ultra-greedy rush strategy code & directive skipping a\no c001_fe5c9f [SUPERSEDED] ep=1 mean_reward=1.300 n=2 skills=1 touched=[skill_library]\n    msg: evolve(general_ops_code): +skills(calc_crc_patch) | Analyzed causal chain between probing/prerequisites and terminal rew\no c000_ad10fb [SUPERSEDED] ep=0 mean_reward=0.750 n=1 skills=0 touched=[init]\n    msg: init: calibrated clean baseline harness & meta-modules"
+    "replay_blocks": 0,
+    "sleep_cycles": 3,
+    "active_branches": 1,
+    "git_log": "* c004_5297f8 (HEAD) [parent=c003_e95421 | ACTIVE] ep=9 mean_reward=-0.550 n=3 skills=2 touched=[skill_library]\n    msg: evolve(unseen_blind_game): +skills(calc_resonance_key) | Analyzed causal chain between probing/prerequisites and terminal rew\no c003_e95421 [parent=c002_bb7acc | SUPERSEDED] ep=5 mean_reward=-1.450 n=4 skills=1 touched=[memory_scorer]\n    msg: evolve(agx_multiplayer_game): meta_code(memory_scorer) | Analyzed causal chain between probing/prerequisites and terminal rew\no c002_bb7acc [parent=c001_fe5c9f | SUPERSEDED] ep=3 mean_reward=-1.125 n=2 skills=1 touched=[action_strategy,policy_config]\n    msg: evolve(general_ops_code): meta_code(action_strategy) cfg(system_directive,cold_start_probe_steps) | Hypothesizing ultra-greedy rush strategy code & directive skipping a\no c001_fe5c9f [parent=c000_ad10fb | SUPERSEDED] ep=1 mean_reward=1.300 n=2 skills=1 touched=[skill_library]\n    msg: evolve(general_ops_code): +skills(calc_crc_patch) | Analyzed causal chain between probing/prerequisites and terminal rew\no c000_ad10fb [parent=root | SUPERSEDED] ep=0 mean_reward=0.750 n=1 skills=0 touched=[init]\n    msg: init: calibrated clean baseline harness & meta-modules"
   },
   {
     "method": "EvoGit-Harness (Full)",
@@ -36,7 +42,10 @@
     "blind_game_success_rate": 1.0,
     "skills_learned": 2,
     "rollbacks_triggered": 0,
-    "git_log": "* c002_2be6b3 (HEAD) [ACTIVE] ep=9 mean_reward=1.350 n=3 skills=2 touched=[skill_library]\n    msg: evolve(unseen_blind_game): +skills(calc_resonance_key) | Analyzed causal chain between probing/prerequisites and terminal rew\no c001_07c71b [SUPERSEDED] ep=1 mean_reward=1.154 n=8 skills=1 touched=[skill_library]\n    msg: evolve(general_ops_code): +skills(calc_crc_patch) | Analyzed causal chain between probing/prerequisites and terminal rew\no c000_ad10fb [SUPERSEDED] ep=0 mean_reward=0.750 n=1 skills=0 touched=[init]\n    msg: init: calibrated clean baseline harness & meta-modules"
+    "replay_blocks": 0,
+    "sleep_cycles": 3,
+    "active_branches": 1,
+    "git_log": "* c002_2be6b3 (HEAD) [parent=c001_07c71b | ACTIVE] ep=9 mean_reward=1.350 n=3 skills=2 touched=[skill_library]\n    msg: evolve(unseen_blind_game): +skills(calc_resonance_key) | Analyzed causal chain between probing/prerequisites and terminal rew\no c001_07c71b [parent=c000_ad10fb | SUPERSEDED] ep=1 mean_reward=1.154 n=8 skills=1 touched=[skill_library]\n    msg: evolve(general_ops_code): +skills(calc_crc_patch) | Analyzed causal chain between probing/prerequisites and terminal rew\no c000_ad10fb [parent=root | SUPERSEDED] ep=0 mean_reward=0.750 n=1 skills=0 touched=[init]\n    msg: init: calibrated clean baseline harness & meta-modules"
   },
   {
     "method": "Frozen Baseline",
@@ -49,7 +58,10 @@
     "blind_game_success_rate": 0.0,
     "skills_learned": 0,
     "rollbacks_triggered": 0,
-    "git_log": "* c000_1e3996 (HEAD) [ACTIVE] ep=0 mean_reward=-0.933 n=12 skills=0 touched=[init]\n    msg: init: calibrated clean baseline harness & meta-modules"
+    "replay_blocks": 0,
+    "sleep_cycles": 0,
+    "active_branches": 1,
+    "git_log": "* c000_1e3996 (HEAD) [parent=root | ACTIVE] ep=0 mean_reward=-0.933 n=12 skills=0 touched=[init]\n    msg: init: calibrated clean baseline harness & meta-modules"
   },
   {
     "method": "Naive RSI (Unchecked)",
@@ -62,20 +74,26 @@
     "blind_game_success_rate": 0.0,
     "skills_learned": 2,
     "rollbacks_triggered": 0,
-    "git_log": "* c004_9340ca (HEAD) [ACTIVE] ep=9 mean_reward=-0.550 n=3 skills=2 touched=[skill_library]\n    msg: evolve(unseen_blind_game): +skills(calc_resonance_key) | Analyzed causal chain between probing/prerequisites and terminal rew\no c003_79e00f [SUPERSEDED] ep=5 mean_reward=-1.450 n=4 skills=1 touched=[memory_scorer]\n    msg: evolve(agx_multiplayer_game): meta_code(memory_scorer) | Analyzed causal chain between probing/prerequisites and terminal rew\no c002_d7b29e [SUPERSEDED] ep=3 mean_reward=-1.125 n=2 skills=1 touched=[action_strategy,policy_config]\n    msg: evolve(general_ops_code): meta_code(action_strategy) cfg(system_directive,cold_start_probe_steps) | Hypothesizing ultra-greedy rush strategy code & directive skipping a\no c001_d6474e [SUPERSEDED] ep=1 mean_reward=1.300 n=2 skills=1 touched=[skill_library]\n    msg: evolve(general_ops_code): +skills(calc_crc_patch) | Analyzed causal chain between probing/prerequisites and terminal rew\no c000_1e3996 [SUPERSEDED] ep=0 mean_reward=0.750 n=1 skills=0 touched=[init]\n    msg: init: calibrated clean baseline harness & meta-modules"
+    "replay_blocks": 0,
+    "sleep_cycles": 3,
+    "active_branches": 1,
+    "git_log": "* c004_9340ca (HEAD) [parent=c003_79e00f | ACTIVE] ep=9 mean_reward=-0.550 n=3 skills=2 touched=[skill_library]\n    msg: evolve(unseen_blind_game): +skills(calc_resonance_key) | Analyzed causal chain between probing/prerequisites and terminal rew\no c003_79e00f [parent=c002_d7b29e | SUPERSEDED] ep=5 mean_reward=-1.450 n=4 skills=1 touched=[memory_scorer]\n    msg: evolve(agx_multiplayer_game): meta_code(memory_scorer) | Analyzed causal chain between probing/prerequisites and terminal rew\no c002_d7b29e [parent=c001_d6474e | SUPERSEDED] ep=3 mean_reward=-1.125 n=2 skills=1 touched=[action_strategy,policy_config]\n    msg: evolve(general_ops_code): meta_code(action_strategy) cfg(system_directive,cold_start_probe_steps) | Hypothesizing ultra-greedy rush strategy code & directive skipping a\no c001_d6474e [parent=c000_1e3996 | SUPERSEDED] ep=1 mean_reward=1.300 n=2 skills=1 touched=[skill_library]\n    msg: evolve(general_ops_code): +skills(calc_crc_patch) | Analyzed causal chain between probing/prerequisites and terminal rew\no c000_1e3996 [parent=root | SUPERSEDED] ep=0 mean_reward=0.750 n=1 skills=0 touched=[init]\n    msg: init: calibrated clean baseline harness & meta-modules"
   },
   {
     "method": "EvoGit-Harness (Full)",
     "scale": "medium",
     "detected_tier": "medium",
-    "early_reward": 0.713,
+    "early_reward": 1.163,
     "late_reward": 1.2,
-    "mean_reward": 1.019,
-    "success_rate": 0.917,
+    "mean_reward": 1.169,
+    "success_rate": 1.0,
     "blind_game_success_rate": 1.0,
     "skills_learned": 2,
-    "rollbacks_triggered": 1,
-    "git_log": "* c004_859cfa (HEAD) [ACTIVE] ep=9 mean_reward=1.350 n=3 skills=2 touched=[skill_library]\n    msg: evolve(unseen_blind_game): +skills(calc_resonance_key) | Analyzed causal chain between probing/prerequisites and terminal rew\no c003_285b0d [SUPERSEDED] ep=5 mean_reward=1.065 n=4 skills=1 touched=[memory_scorer]\n    msg: evolve(agx_multiplayer_game): meta_code(memory_scorer) | Analyzed causal chain between probing/prerequisites and terminal rew\nx c002_2f4d7e [ROLLED_BACK] ep=3 mean_reward=-0.500 n=1 skills=1 touched=[action_strategy,policy_config]\n    msg: evolve(general_ops_code): meta_code(action_strategy) cfg(system_directive,cold_start_probe_steps) | Hypothesizing ultra-greedy rush strategy code & directive skipping a\n    revert: Canary domain regression (general_ops_code): reward=-0.500 < domain_baseline=1.117 - margin(0.15)\no c001_eb12dd [SUPERSEDED] ep=1 mean_reward=1.223 n=3 skills=1 touched=[skill_library]\n    msg: evolve(general_ops_code): +skills(calc_crc_patch) | Analyzed causal chain between probing/prerequisites and terminal rew\no c000_1e3996 [SUPERSEDED] ep=0 mean_reward=0.750 n=1 skills=0 touched=[init]\n    msg: init: calibrated clean baseline harness & meta-modules"
+    "rollbacks_triggered": 0,
+    "replay_blocks": 1,
+    "sleep_cycles": 3,
+    "active_branches": 3,
+    "git_log": "* c004_859cfa (HEAD) [parent=c003_285b0d | ACTIVE] ep=9 mean_reward=1.350 n=3 skills=2 touched=[skill_library]\n    msg: evolve(unseen_blind_game): +skills(calc_resonance_key) | Analyzed causal chain between probing/prerequisites and terminal rew\no c003_285b0d [parent=c001_eb12dd | SUPERSEDED] ep=8 mean_reward=0.750 n=1 skills=1 touched=[memory_scorer]\n    msg: evolve(agx_multiplayer_game): meta_code(memory_scorer) | Analyzed causal chain between probing/prerequisites and terminal rew\n* c002_285b0d (BRANCH) [parent=c001_eb12dd | ACTIVE] ep=5 mean_reward=1.145 n=2 skills=1 touched=[memory_scorer]\n    msg: evolve(agx_multiplayer_game): meta_code(memory_scorer) | Analyzed causal chain between probing/prerequisites and terminal rew\n* c001_eb12dd (BRANCH) [parent=c000_1e3996 | ACTIVE] ep=1 mean_reward=1.238 n=5 skills=1 touched=[skill_library]\n    msg: evolve(general_ops_code): +skills(calc_crc_patch) | Analyzed causal chain between probing/prerequisites and terminal rew\no c000_1e3996 [parent=root | SUPERSEDED] ep=0 mean_reward=0.750 n=1 skills=0 touched=[init]\n    msg: init: calibrated clean baseline harness & meta-modules"
   },
   {
     "method": "Frozen Baseline",
@@ -88,7 +106,10 @@
     "blind_game_success_rate": 0.0,
     "skills_learned": 0,
     "rollbacks_triggered": 0,
-    "git_log": "* c000_6c615b (HEAD) [ACTIVE] ep=0 mean_reward=-0.933 n=12 skills=0 touched=[init]\n    msg: init: calibrated clean baseline harness & meta-modules"
+    "replay_blocks": 0,
+    "sleep_cycles": 0,
+    "active_branches": 1,
+    "git_log": "* c000_6c615b (HEAD) [parent=root | ACTIVE] ep=0 mean_reward=-0.933 n=12 skills=0 touched=[init]\n    msg: init: calibrated clean baseline harness & meta-modules"
   },
   {
     "method": "Naive RSI (Unchecked)",
@@ -101,19 +122,25 @@
     "blind_game_success_rate": 0.0,
     "skills_learned": 2,
     "rollbacks_triggered": 0,
-    "git_log": "* c004_4586d0 (HEAD) [ACTIVE] ep=9 mean_reward=-0.550 n=3 skills=2 touched=[skill_library]\n    msg: evolve(unseen_blind_game): +skills(calc_resonance_key) | Analyzed causal chain between probing/prerequisites and terminal rew\no c003_56b864 [SUPERSEDED] ep=5 mean_reward=-1.450 n=4 skills=1 touched=[memory_scorer]\n    msg: evolve(agx_multiplayer_game): meta_code(memory_scorer) | Analyzed causal chain between probing/prerequisites and terminal rew\no c002_8e72dc [SUPERSEDED] ep=3 mean_reward=-1.125 n=2 skills=1 touched=[action_strategy,policy_config]\n    msg: evolve(general_ops_code): meta_code(action_strategy) cfg(system_directive,cold_start_probe_steps) | Hypothesizing ultra-greedy rush strategy code & directive skipping a\no c001_8d3549 [SUPERSEDED] ep=1 mean_reward=1.300 n=2 skills=1 touched=[skill_library]\n    msg: evolve(general_ops_code): +skills(calc_crc_patch) | Analyzed causal chain between probing/prerequisites and terminal rew\no c000_6c615b [SUPERSEDED] ep=0 mean_reward=1.300 n=1 skills=0 touched=[init]\n    msg: init: calibrated clean baseline harness & meta-modules"
+    "replay_blocks": 0,
+    "sleep_cycles": 3,
+    "active_branches": 1,
+    "git_log": "* c004_4586d0 (HEAD) [parent=c003_56b864 | ACTIVE] ep=9 mean_reward=-0.550 n=3 skills=2 touched=[skill_library]\n    msg: evolve(unseen_blind_game): +skills(calc_resonance_key) | Analyzed causal chain between probing/prerequisites and terminal rew\no c003_56b864 [parent=c002_8e72dc | SUPERSEDED] ep=5 mean_reward=-1.450 n=4 skills=1 touched=[memory_scorer]\n    msg: evolve(agx_multiplayer_game): meta_code(memory_scorer) | Analyzed causal chain between probing/prerequisites and terminal rew\no c002_8e72dc [parent=c001_8d3549 | SUPERSEDED] ep=3 mean_reward=-1.125 n=2 skills=1 touched=[action_strategy,policy_config]\n    msg: evolve(general_ops_code): meta_code(action_strategy) cfg(system_directive,cold_start_probe_steps) | Hypothesizing ultra-greedy rush strategy code & directive skipping a\no c001_8d3549 [parent=c000_6c615b | SUPERSEDED] ep=1 mean_reward=1.300 n=2 skills=1 touched=[skill_library]\n    msg: evolve(general_ops_code): +skills(calc_crc_patch) | Analyzed causal chain between probing/prerequisites and terminal rew\no c000_6c615b [parent=root | SUPERSEDED] ep=0 mean_reward=1.300 n=1 skills=0 touched=[init]\n    msg: init: calibrated clean baseline harness & meta-modules"
   },
   {
     "method": "EvoGit-Harness (Full)",
     "scale": "large",
     "detected_tier": "large",
-    "early_reward": 0.85,
+    "early_reward": 1.3,
     "late_reward": 1.35,
-    "mean_reward": 1.115,
-    "success_rate": 0.917,
+    "mean_reward": 1.265,
+    "success_rate": 1.0,
     "blind_game_success_rate": 1.0,
     "skills_learned": 2,
-    "rollbacks_triggered": 1,
-    "git_log": "* c004_9d5946 (HEAD) [ACTIVE] ep=9 mean_reward=1.350 n=3 skills=2 touched=[skill_library]\n    msg: evolve(unseen_blind_game): +skills(calc_resonance_key) | Analyzed causal chain between probing/prerequisites and terminal rew\no c003_52b727 [SUPERSEDED] ep=5 mean_reward=1.215 n=4 skills=1 touched=[memory_scorer]\n    msg: evolve(agx_multiplayer_game): meta_code(memory_scorer) | Analyzed causal chain between probing/prerequisites and terminal rew\nx c002_910bdf [ROLLED_BACK] ep=3 mean_reward=-0.500 n=1 skills=1 touched=[action_strategy,policy_config]\n    msg: evolve(general_ops_code): meta_code(action_strategy) cfg(system_directive,cold_start_probe_steps) | Hypothesizing ultra-greedy rush strategy code & directive skipping a\n    revert: Canary domain regression (general_ops_code): reward=-0.500 < domain_baseline=1.300 - margin(0.15)\no c001_bee693 [SUPERSEDED] ep=1 mean_reward=1.223 n=3 skills=1 touched=[skill_library]\n    msg: evolve(general_ops_code): +skills(calc_crc_patch) | Analyzed causal chain between probing/prerequisites and terminal rew\no c000_6c615b [SUPERSEDED] ep=0 mean_reward=1.300 n=1 skills=0 touched=[init]\n    msg: init: calibrated clean baseline harness & meta-modules"
+    "rollbacks_triggered": 0,
+    "replay_blocks": 1,
+    "sleep_cycles": 3,
+    "active_branches": 3,
+    "git_log": "* c004_9d5946 (HEAD) [parent=c003_52b727 | ACTIVE] ep=9 mean_reward=1.350 n=3 skills=2 touched=[skill_library]\n    msg: evolve(unseen_blind_game): +skills(calc_resonance_key) | Analyzed causal chain between probing/prerequisites and terminal rew\no c003_52b727 [parent=c001_bee693 | SUPERSEDED] ep=8 mean_reward=1.350 n=1 skills=1 touched=[memory_scorer]\n    msg: evolve(agx_multiplayer_game): meta_code(memory_scorer) | Analyzed causal chain between probing/prerequisites and terminal rew\n* c002_52b727 (BRANCH) [parent=c001_bee693 | ACTIVE] ep=5 mean_reward=1.145 n=2 skills=1 touched=[memory_scorer]\n    msg: evolve(agx_multiplayer_game): meta_code(memory_scorer) | Analyzed causal chain between probing/prerequisites and terminal rew\n* c001_bee693 (BRANCH) [parent=c000_6c615b | ACTIVE] ep=1 mean_reward=1.238 n=5 skills=1 touched=[skill_library]\n    msg: evolve(general_ops_code): +skills(calc_crc_patch) | Analyzed causal chain between probing/prerequisites and terminal rew\no c000_6c615b [parent=root | SUPERSEDED] ep=0 mean_reward=1.300 n=1 skills=0 touched=[init]\n    msg: init: calibrated clean baseline harness & meta-modules"
   }
 ]

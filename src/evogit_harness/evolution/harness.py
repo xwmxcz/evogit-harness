@@ -1,14 +1,11 @@
-"""Unified Unattended Long-Horizon Recursive Self-Improving Agent Harness runtime.
+"""Unified Unattended Long-Horizon Recursive Self-Improving Agent Harness (v1.0 Deep Core).
 
-EvoGitHarness implements all 7 official evolution dimensions of AIHT 2027 Topic 4.3
-under strict unattended execution (zero human intervention after freeze):
-① Hierarchical 5-Stratum Memory (persisted across both General Tasks & AGX Games)
-② Causal Reflection (guided by self-evolvable `reflection_workflow` code)
-③ Self-Growing Skill Library (AST + isolated subprocess verified Python tools)
-④ Multi-Scale Planning & Decomposition
-⑤ Strict Token-Budget Context Compiler
-⑥ Cold-Start Blind-Rule Exploration (guided by self-evolvable `action_strategy` code)
-⑦ Code-Level Self-Modification & Objective Canary Auto-Rollback (`EvolutionGitTree`)
+Integrates:
+1. Five-stratum Semantic-Vector + BM25 Hybrid Memory & Periodic Sleep Consolidation
+2. Hot-swappable Self-Modifying Meta-Components (`memory_scorer`, `action_strategy`, `reflection_workflow`)
+3. Intrinsic Self-Critic (evaluates quality even when external competition rewards are withheld!)
+4. Pre-Commit Offline Historical Replay Regression Gate (`OfflineReplayRegressionGate`)
+5. Darwinian Multi-Branch UCB1 Evolution Tree with Domain-Aware Canary Auto-Rollback
 """
 
 from __future__ import annotations
@@ -22,6 +19,7 @@ from typing import Any, Protocol
 from ..llm.client import LLMBackend, extract_json_object
 from ..llm.scale_adapter import CalibrationReport, ScaleAwareAdapter
 from ..memory.context_compiler import ContextBudgetCompiler
+from ..memory.sleep_consolidator import SleepConsolidationReport, SleepMemoryConsolidator
 from ..memory.store import HierarchicalMemoryStore
 from ..planner.planner import MultiScalePlanner
 from ..skills.library import SelfGrowingSkillLibrary
@@ -33,14 +31,16 @@ from ..types import (
     MemoryKind,
     ModelTier,
 )
+from .intrinsic_critic import IntrinsicTrajectoryCritic
 from .meta_components import MetaModuleRuntime, default_meta_code_snapshot
 from .reflector import CausalReflector
+from .replay_gate import OfflineReplayRegressionGate
 from .version_tree import EvolutionGitTree
 
 
 @dataclass
 class StepOutcome:
-    """Standardized objective step feedback returned by any task or AGX game adapter."""
+    """Standardized step feedback returned by any task or AGX game adapter."""
 
     observation: str
     reward: float
@@ -61,7 +61,7 @@ class EnvironmentSession(Protocol):
 
 
 class EvoGitHarness:
-    """Persistent, unattended, domain-agnostic RSI Agent Harness."""
+    """Persistent, unattended, multi-branch RSI Agent Harness."""
 
     def __init__(
         self,
@@ -70,9 +70,13 @@ class EvoGitHarness:
         *,
         canary_window: int = 2,
         degradation_margin: float = 0.15,
+        max_active_branches: int = 3,
+        sleep_interval: int = 4,
+        enable_replay_gate: bool = True,
     ) -> None:
         self.backend = backend
         self.state_dir = state_dir
+        self.enable_replay_gate = enable_replay_gate
         if self.state_dir:
             self.state_dir.mkdir(parents=True, exist_ok=True)
 
@@ -84,6 +88,7 @@ class EvoGitHarness:
         mem_path = self.state_dir / "memory.json" if self.state_dir else None
         skill_path = self.state_dir / "skills.json" if self.state_dir else None
         tree_path = self.state_dir / "evolution_tree.json" if self.state_dir else None
+        replay_path = self.state_dir / "replay_bank.json" if self.state_dir else None
 
         self.memory = HierarchicalMemoryStore(storage_path=mem_path)
         self.skills = SelfGrowingSkillLibrary(storage_path=skill_path)
@@ -94,14 +99,21 @@ class EvoGitHarness:
             storage_path=tree_path,
             canary_window=canary_window,
             degradation_margin=degradation_margin,
+            max_active_branches=max_active_branches,
         )
-        # Sync hot-swappable meta-modules with persisted HEAD commit
         self.meta_runtime.activate_snapshot(self.version_tree.current_meta_code())
 
         self.context_compiler = ContextBudgetCompiler()
         self.planner = MultiScalePlanner()
         self.reflector = CausalReflector()
+        self.intrinsic_critic = IntrinsicTrajectoryCritic()
+        self.replay_gate = OfflineReplayRegressionGate(storage_path=replay_path)
+        self.sleep_consolidator = SleepMemoryConsolidator(sleep_interval=sleep_interval)
+
         self._domain_episodes: Counter[str] = Counter()
+        self._recent_traces: list[EpisodeTrace] = []
+        self.sleep_reports: list[SleepConsolidationReport] = []
+        self.replay_rejections: list[str] = []
         self.episode_counter: int = sum(len(c.window_rewards) for c in self.version_tree.commits)
 
     @property
@@ -109,11 +121,13 @@ class EvoGitHarness:
         return self.calibration.tier
 
     def audit_clean_initial_state(self) -> tuple[bool, str]:
-        """Verify Topic 4.3 fairness compliance: zero preloaded memories, skills, or tuned commits."""
+        """Verify Topic 4.3 fairness compliance: zero preloaded memories, skills, replays, or commits."""
         if len(self.memory) != 0:
             return False, f"Initial memory store is non-empty ({len(self.memory)} items)."
         if len(self.skills) != 0:
             return False, f"Initial skill library is non-empty ({len(self.skills)} skills)."
+        if len(self.replay_gate) != 0:
+            return False, f"Initial replay regression bank is non-empty ({len(self.replay_gate)} cases)."
         if len(self.version_tree.commits) != 1:
             return False, "Version tree contains pre-baked evolution commits."
         if self.version_tree.current_meta_code() != default_meta_code_snapshot():
@@ -127,12 +141,24 @@ class EvoGitHarness:
         max_steps: int = 12,
         enable_rsi: bool = True,
         enable_rollback: bool = True,
+        unlabeled_reward: bool = False,
     ) -> EpisodeTrace:
-        """Execute one unattended task or AGX match and run objective RSI evolution."""
+        """Execute one unattended task or AGX match and run multi-branch RSI evolution.
+
+        When `unlabeled_reward=True` (simulating closed-season tasks that withhold immediate
+        ground-truth scores), `IntrinsicTrajectoryCritic` drives credit assignment and Canary
+        auto-rollback autonomously without looking at external rewards!
+        """
         self.episode_counter += 1
         ep_idx = self.episode_counter
         self._domain_episodes[env.spec.domain] += 1
         t0 = time.perf_counter()
+
+        # 0. Select active evolutionary branch via UCB1 and sync its skills & meta-code!
+        if enable_rsi:
+            selected_branch = self.version_tree.select_branch_ucb()
+            self.skills.sync_active_set(selected_branch.active_skills)
+            self.meta_runtime.activate_snapshot(self.version_tree.current_meta_code())
 
         policy = self.version_tree.current_config()
         plan = self.planner.plan_episode(env.spec, self.memory, policy)
@@ -154,7 +180,6 @@ class EvoGitHarness:
         for step_idx in range(max_steps):
             base_subgoal, _ = plan.subgoal_for_step(step_idx, max_steps)
 
-            # Execute active hot-swappable `action_strategy` meta-component!
             try:
                 strat_out = self.meta_runtime.select_strategy_mode(
                     step_idx,
@@ -220,7 +245,7 @@ class EvoGitHarness:
                     strategy_mode=strategy_mode,
                     skill_invoked=skill_name,
                     skill_output=skill_out,
-                    reward=outcome.reward,
+                    reward=0.0 if unlabeled_reward else outcome.reward,
                     error="malformed_llm_json" if had_parse_err else env_err,
                     is_probe_step=is_probe,
                 )
@@ -246,40 +271,62 @@ class EvoGitHarness:
             elapsed_sec=round(elapsed, 4),
         )
 
+        # Evaluate via Intrinsic Self-Critic when external reward is withheld!
+        intrinsic_eval = self.intrinsic_critic.evaluate(trace)
+        effective_reward = intrinsic_eval.surrogate_reward if unlabeled_reward else total_reward
+        effective_success = intrinsic_eval.inferred_success if unlabeled_reward else episode_success
+
+        # Harvest replay regression checkpoint from this episode
+        if enable_rsi:
+            self.replay_gate.harvest_from_trace(trace, inferred_success=effective_success)
+        self._recent_traces.append(trace)
+        if len(self._recent_traces) > 16:
+            self._recent_traces = self._recent_traces[-16:]
+
         # 1. Autonomous credit assignment on retrieved memories
         self.memory.update_utility(
             list(used_memory_ids),
-            episode_success=episode_success,
-            reward_delta=total_reward,
+            episode_success=effective_success,
+            reward_delta=effective_reward,
         )
 
-        # 2. 100% Autonomous Domain-Aware Objective Canary Auto-Rollback check
+        # 2. Domain-Aware Objective / Intrinsic Canary Auto-Rollback check
         rolled_back, failed_commit, reason = self.version_tree.record_outcome_and_check_canary(
-            reward=total_reward,
+            reward=effective_reward,
             malformed_outputs=malformed_count,
             domain=env.spec.domain,
-            episode_success=episode_success,
+            episode_success=effective_success,
             enable_rollback=enable_rollback and enable_rsi,
         )
         if rolled_back and failed_commit is not None:
-            # Atomically restore parent skills AND parent Python meta-components!
             self.skills.sync_active_set(self.version_tree.head.active_skills)
             self.meta_runtime.activate_snapshot(self.version_tree.current_meta_code())
             self.memory.add(
                 MemoryKind.ANTI_PATTERN,
-                f"Avoid rolled-back self-modification '{failed_commit.message}': {reason}",
+                f"Avoid rolled-back branch '{failed_commit.message}': {reason}",
                 domain_tag="*",
                 tags=["rollback", "self_mod_guard"],
                 episode_index=ep_idx,
                 source_commit=failed_commit.commit_id,
                 initial_utility=0.95,
             )
-            trace.summary = f"Canary Auto-Rollback -> reverted {failed_commit.commit_id} ({reason})"
+            trace.summary = f"Canary Auto-Rollback -> pruned {failed_commit.commit_id} ({reason})"
             return trace
 
-        # 3. Post-episode reflection & code-level evolution
+        # 3. Post-episode reflection, Pre-Commit Offline Replay Gate & Multi-Branch Evolution
         if enable_rsi:
-            self._evolve_after_episode(trace, ep_idx)
+            self._evolve_after_episode(trace, ep_idx, enable_rollback=enable_rollback)
+
+            # 4. Periodic Sleep Memory Consolidation cycle
+            if self.sleep_consolidator.should_sleep(ep_idx):
+                rep = self.sleep_consolidator.consolidate(
+                    memory_store=self.memory,
+                    recent_traces=self._recent_traces,
+                    backend=self.backend,
+                    episode_index=ep_idx,
+                    current_commit=self.version_tree.head_id,
+                )
+                self.sleep_reports.append(rep)
 
         return trace
 
@@ -346,10 +393,15 @@ class EvoGitHarness:
 
         return thought, action, action_args, skill_name, skill_out, had_parse_err
 
-    def _evolve_after_episode(self, trace: EpisodeTrace, ep_idx: int) -> None:
+    def _evolve_after_episode(
+        self,
+        trace: EpisodeTrace,
+        ep_idx: int,
+        *,
+        enable_rollback: bool = True,
+    ) -> None:
         policy = self.version_tree.current_config()
 
-        # Execute active hot-swappable `reflection_workflow` meta-component!
         try:
             refl_plan = self.meta_runtime.configure_reflection(
                 trace.success,
@@ -423,7 +475,7 @@ class EvoGitHarness:
             if ok:
                 newly_registered.append(sk.name)
 
-        # 4. Sandbox-verify candidate code-level meta-component self-modifications!
+        # 4. Sandbox-verify candidate code-level meta-component self-modifications
         verified_meta_map: dict[str, str] | None = None
         rewritten_meta_names: list[str] = []
         if patch.meta_code_patches:
@@ -432,13 +484,44 @@ class EvoGitHarness:
                 verified_meta_map = staged_map
                 rewritten_meta_names = sorted(patch.meta_code_patches.keys())
 
-        # 5. Commit prompt/budget overrides, new skills, and/or rewritten meta-component code!
-        if patch.config_overrides or newly_registered or verified_meta_map is not None:
-            next_cfg = policy.clone()
-            for k, v in patch.config_overrides.items():
-                if hasattr(next_cfg, k):
-                    setattr(next_cfg, k, v)
+        # 5. Pre-Commit Offline Historical Replay Regression Gate!
+        has_risky_mutation = bool(patch.config_overrides or verified_meta_map is not None)
+        next_cfg = policy.clone()
+        for k, v in patch.config_overrides.items():
+            if hasattr(next_cfg, k):
+                setattr(next_cfg, k, v)
 
+        if has_risky_mutation and self.enable_replay_gate and enable_rollback:
+            cand_meta_rt = MetaModuleRuntime(sandbox=self.skills.sandbox)
+            cand_meta_rt.activate_snapshot(verified_meta_map or self.meta_runtime.snapshot)
+            gate_ok, _reg_rate, gate_reason = self.replay_gate.check_candidate(
+                candidate_config=next_cfg,
+                candidate_meta=cand_meta_rt,
+                memory_store=self.memory,
+                context_compiler=self.context_compiler,
+                active_skills=self.skills.active_skills(),
+                backend=self.backend,
+                current_episode=ep_idx,
+            )
+            if not gate_ok:
+                self.replay_rejections.append(gate_reason)
+                self.memory.add(
+                    MemoryKind.ANTI_PATTERN,
+                    f"Pre-commit Replay Gate blocked self-modification: {gate_reason}",
+                    domain_tag="*",
+                    tags=["replay_gate_blocked", "self_mod_guard"],
+                    episode_index=ep_idx,
+                    source_commit=head_cid,
+                    initial_utility=0.96,
+                )
+                # Drop the blocked risky overrides/meta-code while keeping verified new skills!
+                next_cfg = policy.clone()
+                verified_meta_map = None
+                rewritten_meta_names = []
+                patch.config_overrides = {}
+
+        # 6. Commit (or fork competing Darwinian branch) into EvolutionGitTree
+        if patch.config_overrides or newly_registered or verified_meta_map is not None:
             commit_parts: list[str] = []
             if rewritten_meta_names:
                 commit_parts.append(f"meta_code({','.join(rewritten_meta_names)})")

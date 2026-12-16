@@ -18,6 +18,7 @@ from pathlib import Path
 from typing import Callable
 
 from ..types import MemoryItem, MemoryKind
+from .embeddings import HybridSemanticEmbedder, extract_concept_tags
 
 _WORD_RE = re.compile(r"[a-zA-Z0-9_]+|[\u4e00-\u9fff]")
 
@@ -37,10 +38,17 @@ def _tokenize(text: str) -> list[str]:
 class HierarchicalMemoryStore:
     """Persistent multi-stratum memory engine spanning general tasks and games."""
 
-    def __init__(self, storage_path: Path | None = None, max_episodic: int = 40) -> None:
+    def __init__(
+        self,
+        storage_path: Path | None = None,
+        max_episodic: int = 40,
+        embedder: HybridSemanticEmbedder | None = None,
+    ) -> None:
         self.storage_path = storage_path
         self.max_episodic = max_episodic
+        self.embedder = embedder or HybridSemanticEmbedder()
         self._items: dict[str, MemoryItem] = {}
+        self._vectors: dict[str, list[float]] = {}
         if self.storage_path and self.storage_path.exists():
             self.load()
 
@@ -77,14 +85,22 @@ class HierarchicalMemoryStore:
         if not norm_content:
             raise ValueError("Cannot store empty memory item.")
 
-        # Deduplicate or reinforce near-identical existing items in the same stratum
+        concept_tags = extract_concept_tags(norm_content)
+        merged_tags = sorted(set(tags or []) | set(concept_tags))
+        cand_vec = self.embedder.embed(norm_content, extra_tags=merged_tags)
+
+        # Deduplicate or reinforce near-identical existing items (lexical OR high semantic similarity)
         for existing in self._items.values():
             if existing.kind == kind and existing.domain_tag == domain_tag:
-                if self._jaccard(norm_content, existing.content) >= 0.78:
+                ex_vec = self._get_vector(existing)
+                if (
+                    self._jaccard(norm_content, existing.content) >= 0.76
+                    or (self.embedder.cosine(cand_vec, ex_vec) >= 0.92 and self._jaccard(norm_content, existing.content) >= 0.50)
+                ):
                     existing.utility_score = min(1.0, existing.utility_score + 0.08)
                     existing.last_used_episode = max(existing.last_used_episode, episode_index)
-                    if tags:
-                        existing.tags = sorted(set(existing.tags) | set(tags))
+                    existing.tags = sorted(set(existing.tags) | set(merged_tags))
+                    self._vectors[existing.memory_id] = self.embedder.embed(existing.content, extra_tags=existing.tags)
                     self.save()
                     return existing
 
@@ -95,7 +111,7 @@ class HierarchicalMemoryStore:
             kind=kind,
             content=norm_content,
             domain_tag=domain_tag,
-            tags=sorted(set(tags or [])),
+            tags=merged_tags,
             utility_score=initial_utility,
             retrieve_count=0,
             created_episode=episode_index,
@@ -103,6 +119,7 @@ class HierarchicalMemoryStore:
             source_commit=source_commit,
         )
         self._items[mem_id] = item
+        self._vectors[mem_id] = cand_vec
         self.consolidate_and_prune(current_episode=episode_index)
         self.save()
         return item
@@ -129,6 +146,7 @@ class HierarchicalMemoryStore:
             return []
 
         q_tokens = _tokenize(query)
+        q_vec = self.embedder.embed(query, extra_tags=extract_concept_tags(query))
         doc_tokens_map = {it.memory_id: _tokenize(it.content + " " + " ".join(it.tags)) for it in candidates}
 
         # Document frequency for IDF weighting
@@ -155,8 +173,10 @@ class HierarchicalMemoryStore:
                 k1, b = 1.4, 0.75
                 bm25 += idf * (freq * (k1 + 1.0)) / (freq + k1 * (1.0 - b + b * dl / avg_dl))
 
-            # Normalize lexical relevance to [0, 1]
-            lexical = 1.0 - math.exp(-0.35 * bm25) if bm25 > 0 else 0.05
+            # Hybrid lexical BM25 + dense semantic concept cosine similarity
+            bm25_norm = 1.0 - math.exp(-0.35 * bm25) if bm25 > 0 else 0.05
+            vec_sim = self.embedder.cosine(q_vec, self._get_vector(item))
+            lexical = 0.52 * bm25_norm + 0.48 * vec_sim
             age = max(0, current_episode - item.last_used_episode)
             recency = math.exp(-0.08 * age)
 
@@ -212,8 +232,26 @@ class HierarchicalMemoryStore:
         removed = 0
         for stale in episodic[:overflow]:
             self._items.pop(stale.memory_id, None)
+            self._vectors.pop(stale.memory_id, None)
             removed += 1
         return removed
+
+    def remove_if_prunable(self, memory_id: str) -> bool:
+        """Remove a noisy/obsolete memory identified during Sleep Consolidation (protects ANTI_PATTERN)."""
+        item = self._items.get(memory_id)
+        if item is None or item.kind == MemoryKind.ANTI_PATTERN:
+            return False
+        self._items.pop(memory_id, None)
+        self._vectors.pop(memory_id, None)
+        self.save()
+        return True
+
+    def _get_vector(self, item: MemoryItem) -> list[float]:
+        vec = self._vectors.get(item.memory_id)
+        if vec is None:
+            vec = self.embedder.embed(item.content, extra_tags=item.tags)
+            self._vectors[item.memory_id] = vec
+        return vec
 
     @staticmethod
     def _jaccard(a: str, b: str) -> float:

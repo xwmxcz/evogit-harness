@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "evogit-harness"
-version = "0.1.0"
+version = "1.0.0"
 description = "A Transactional, Scale-Aware Recursive Self-Improving (RSI) Agent Harness for Long-Horizon Tasks and Multi-Agent Arenas"
 readme = "README.md"
 license = { text = "MIT" }

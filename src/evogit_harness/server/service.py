@@ -191,13 +191,17 @@ class UnattendedHarnessService:
         return record
 
     def export_audit_bundle(self) -> dict[str, Any]:
-        """Export readable memories, reflections, skills, and meta-code diffs for Mentors."""
+        """Export readable memories, reflections, skills, branches, and meta-code diffs for Mentors."""
         with self._lock:
             return {
                 "health": self.health(),
                 "git_log_readable": self.harness.version_tree.format_log(),
+                "active_branches": [b.commit_id for b in self.harness.version_tree.active_branches],
                 "commits": [c.to_dict() for c in self.harness.version_tree.commits],
                 "active_meta_code": self.harness.meta_runtime.snapshot,
+                "replay_gate_cases": len(self.harness.replay_gate),
+                "replay_rejections": list(self.harness.replay_rejections),
+                "sleep_consolidation_cycles": len(self.harness.sleep_reports),
                 "memories": [m.to_dict() for m in self.harness.memory.items],
                 "skills": [s.to_dict() for s in self.harness.skills._skills.values()],
                 "dispatch_history": list(self.dispatch_history[-50:]),

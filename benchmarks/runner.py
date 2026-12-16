@@ -39,7 +39,10 @@ class MethodSummary:
     blind_game_success_rate: float
     skills_learned: int
     rollbacks_triggered: int
-    git_log: str
+    replay_blocks: int = 0
+    sleep_cycles: int = 0
+    active_branches: int = 1
+    git_log: str = ""
 
 
 def _run_single_condition(
@@ -52,7 +55,14 @@ def _run_single_condition(
     enable_scale_guard: bool = True,
     compact_live: bool = False,
 ) -> MethodSummary:
-    harness = EvoGitHarness(backend=backend, state_dir=None, canary_window=1, degradation_margin=0.15)
+    harness = EvoGitHarness(
+        backend=backend,
+        state_dir=None,
+        canary_window=1,
+        degradation_margin=0.15,
+        max_active_branches=3 if enable_rollback else 1,
+        enable_replay_gate=enable_rollback,
+    )
     ok_clean, msg = harness.audit_clean_initial_state()
     if not ok_clean:
         raise RuntimeError(f"Fairness audit failed: {msg}")
@@ -109,6 +119,9 @@ def _run_single_condition(
         blind_game_success_rate=round(blind_succ, 3),
         skills_learned=len(harness.skills.active_skills()),
         rollbacks_triggered=rollbacks,
+        replay_blocks=len(harness.replay_rejections),
+        sleep_cycles=len(harness.sleep_reports),
+        active_branches=len(harness.version_tree.active_branches),
         git_log=harness.version_tree.format_log(),
     )
 
@@ -181,13 +194,13 @@ def run_ablation_suite(
 
 def format_markdown_table(results: list[MethodSummary]) -> str:
     lines = [
-        "| Model Scale | Detected Tier | Method | Mean Reward | Win/Success Rate | Unseen Blind-Game Win | Active Skills | Auto-Rollbacks |",
+        "| Model Scale | Detected Tier | Method | Mean Reward | Win/Success Rate | Unseen Blind-Game Win | Active Skills | Replay Blocks / Rollbacks |",
         "| :--- | :---: | :--- | :---: | :---: | :---: | :---: | :---: |",
     ]
     for r in results:
         lines.append(
             f"| `{r.scale}` | `{r.detected_tier}` | **{r.method}** | "
             f"`{r.mean_reward:+.3f}` | `{r.success_rate:.1%}` | `{r.blind_game_success_rate:.1%}` | "
-            f"`{r.skills_learned}` | `{r.rollbacks_triggered}` |"
+            f"`{r.skills_learned}` | `{r.replay_blocks} / {r.rollbacks_triggered}` |"
         )
     return "\n".join(lines)

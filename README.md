@@ -54,15 +54,15 @@ flowchart TD
 
 ### 对齐课题 4.3 七大进化维度
 
-| 进化维度 | 核心模块路径 | 关键无人值守机制 |
+| 进化维度 | 核心模块路径 | 关键无人值守机制 (`v1.0` Deep RSI Core) |
 | :--- | :--- | :--- |
-| **① 记忆（Memory）** | `memory/store.py`, `evolution/meta_components.py` | 五层解耦（`ANTI_PATTERN` / `WORLD_RULE` / `META_PLAYBOOK` / `REFLECTION` / `EPISODIC`），近重复合并与低效遗忘，检索打分函数 `score_memory` 本身可由 Agent 自主改写演进。 |
-| **② 复盘与反思（Reflection）** | `evolution/reflector.py` | 由可演进元模块 `configure_reflection` 动态调度复盘焦点，强制剥离具体环境 ID 提炼跨领域 `META_PLAYBOOK`。 |
+| **① 记忆（Memory）** | `memory/store.py`, `embeddings.py`, `sleep_consolidator.py` | 五层解耦 + **128 维跨界概念语义向量与 BM25 混合检索**（零字面重合也能跨界命中）+ **每 N 局离线「睡眠记忆重构（Sleep Consolidation）」**对比成败轨迹提炼元策略并清理冲突脏记忆。 |
+| **② 复盘与反思（Reflection）** | `evolution/reflector.py` | 由可自改写元模块 `configure_reflection` 动态调度复盘焦点，强制剥离具体环境 ID 提炼跨领域 `META_PLAYBOOK`。 |
 | **③ 技能库（Skill Library）** | `skills/sandbox.py`, `skills/library.py` | Agent 自主合成 Python 代码技能，经 **AST 安全白名单 + 隔离子进程硬超时 `assert` 自测**后入库；在线低可靠度自动下线隔离。 |
-| **④ 规划与分解（Planning）** | `planner/planner.py` | 赛季 → 领域 → 单局多级目标分解（冷启动规则探测期 → 核心执行期 → 约束核验期）。 |
+| **④ 规划与分解（Planning）** | `planner/planner.py` | 赛季 → 领域 → 单局多级目标分解（冷启动安全规则探测期 → 核心执行期 → 约束核验期）。 |
 | **⑤ 上下文管理（Context）** | `memory/context_compiler.py` | 按模型档位严格卡死 Token 预算，早期轨迹自动折叠为单行累计状态摘要，长程运行整月不爆上下文。 |
-| **⑥ 探索与学习（Exploration）** | `planner/planner.py`, `meta_components.py` | 由可演进策略代码 `select_strategy_mode` 控制：零先验规则时自动优先遍历安全探测动作，随熟悉度按 UCB 平滑衰减探索率。 |
-| **⑦ 自我修改与回退（Self-Mod）** | `evolution/version_tree.py`, `meta_components.py` | 同时版本化管理 **提示词策略 + 技能集 + 三大核心 Python 元模块代码（附统一 `git diff`）**；纯客观金丝雀监控发现退化立即自动回滚。 |
+| **⑥ 探索与学习（Exploration）** | `planner/planner.py`, `meta_components.py` | 由可自改写策略代码 `select_strategy_mode` 控制：零先验规则时仅优先遍历无损探测动作，随熟悉度按 UCB 平滑衰减探索率。 |
+| **⑦ 自我修改与回退（Self-Mod）** | `evolution/version_tree.py`, `replay_gate.py`, `intrinsic_critic.py` | **达尔文多分支 UCB1 种群进化树** + **上线前历史任务离线回放回归门禁（Pre-Commit Replay Gate）** + **无外部给分时的内在验证器（Intrinsic Self-Critic）** + **领域归一化客观金丝雀自动回滚**。 |
 
 ---
 
@@ -122,31 +122,30 @@ python app.py
 
 在 12 轮连续跨领域赛季（`4 轮通用运维代码排障 → 4 轮 AGX 战术博弈 → 4 轮未公开规则盲测新游戏`，并在第 3 次复盘注入一次**激进劣化的 `action_strategy.py` 策略代码与提示词修改**）上实测结果如下：
 
-| Model Scale | Detected Tier | Method | Mean Reward | Win/Success Rate | Unseen Blind-Game Win | Active Skills | Auto-Rollbacks |
+| Model Scale | Detected Tier | Method | Mean Reward | Win/Success Rate | Unseen Blind-Game Win | Active Skills | Replay Blocks / Rollbacks |
 | :--- | :---: | :--- | :---: | :---: | :---: | :---: | :---: |
-| `small` | `small` | **Frozen Baseline** | `-0.933` | `0.0%` | `0.0%` | `0` | `0` |
-| `small` | `small` | **Naive RSI (Unchecked)** | `-0.537` | `25.0%` | `0.0%` | `2` | `0` |
-| `small` | `small` | **EvoGit-Harness (Full)** | **`+1.140`** | **`100.0%`** | **`100.0%`** | `2` | `0` *(容量护栏前置保护)* |
-| `medium` | `medium` | **Frozen Baseline** | `-0.933` | `0.0%` | `0.0%` | `0` | `0` |
-| `medium` | `medium` | **Naive RSI (Unchecked)** | `-0.537` | `25.0%` | `0.0%` | `2` | `0` |
-| `medium` | `medium` | **EvoGit-Harness (Full)** | **`+1.028`** | **`91.7%`** | **`100.0%`** | `2` | `1` *(客观金丝雀自动回滚)* |
-| `large` | `large` | **Frozen Baseline** | `-0.933` | `0.0%` | `0.0%` | `0` | `0` |
-| `large` | `large` | **Naive RSI (Unchecked)** | `-0.508` | `25.0%` | `0.0%` | `2` | `0` |
-| `large` | `large` | **EvoGit-Harness (Full)** | **`+1.057`** | **`91.7%`** | **`100.0%`** | `2` | `1` *(客观金丝雀自动回滚)* |
+| `small` | `small` | **Frozen Baseline** | `-0.933` | `0.0%` | `0.0%` | `0` | `0 / 0` |
+| `small` | `small` | **Naive RSI (Unchecked)** | `-0.529` | `25.0%` | `0.0%` | `2` | `0 / 0` |
+| `small` | `small` | **EvoGit-Harness (v1.0 Full)** | **`+1.169`** | **`100.0%`** | **`100.0%`** | `2` | `0 / 0` *(容量护栏前置保护)* |
+| `medium` | `medium` | **Frozen Baseline** | `-0.933` | `0.0%` | `0.0%` | `0` | `0 / 0` |
+| `medium` | `medium` | **Naive RSI (Unchecked)** | `-0.529` | `25.0%` | `0.0%` | `2` | `0 / 0` |
+| `medium` | `medium` | **EvoGit-Harness (v1.0 Full)** | **`+1.169`** | **`100.0%`** | **`100.0%`** | `2` | **`1 / 0`** *(离线回放门禁零损拦截!)* |
+| `large` | `large` | **Frozen Baseline** | `-0.933` | `0.0%` | `0.0%` | `0` | `0 / 0` |
+| `large` | `large` | **Naive RSI (Unchecked)** | `-0.483` | `25.0%` | `0.0%` | `2` | `0 / 0` |
+| `large` | `large` | **EvoGit-Harness (v1.0 Full)** | **`+1.265`** | **`100.0%`** | **`100.0%`** | `2` | **`1 / 0`** *(离线回放门禁 + 多分支 UCB1)* |
 
-### 真实输出的 Evolution Git 演进与回退审计树
+### 真实输出的达尔文多分支 Evolution Git 演进树
 
 ```text
-* c004_4aba14 (HEAD) [ACTIVE] ep=9 mean_reward=1.250 n=3 skills=2 touched=[skill_library]
+* c004_9d5946 (HEAD) [parent=c003_52b727 | ACTIVE] ep=9 mean_reward=1.350 n=3 skills=2 touched=[skill_library]
     msg: evolve(unseen_blind_game): +skills(calc_resonance_key) | Analyzed causal chain between probing/prerequisites and terminal rew
-o c003_daa485 [SUPERSEDED] ep=5 mean_reward=1.190 n=4 skills=1 touched=[memory_scorer]
+o c003_52b727 [parent=c001_bee693 | SUPERSEDED] ep=8 mean_reward=1.350 n=1 skills=1 touched=[memory_scorer]
     msg: evolve(agx_multiplayer_game): meta_code(memory_scorer) | Analyzed causal chain between probing/prerequisites and terminal rew
-x c002_910bdf [ROLLED_BACK] ep=3 mean_reward=-0.500 n=1 skills=1 touched=[action_strategy,policy_config]
-    msg: evolve(general_ops_code): meta_code(action_strategy) cfg(system_directive,cold_start_probe_steps) | Hypothesizing ultra-greedy rush strategy code & directive skipping a
-    revert: Canary reward regression: head_mean=-0.500 < parent_mean=1.200 - margin(0.15)
-o c001_d9ce59 [SUPERSEDED] ep=1 mean_reward=1.157 n=3 skills=1 touched=[skill_library]
+* c002_52b727 (BRANCH) [parent=c001_bee693 | ACTIVE] ep=5 mean_reward=1.145 n=2 skills=1 touched=[memory_scorer]
+    msg: evolve(agx_multiplayer_game): meta_code(memory_scorer) | Analyzed causal chain between probing/prerequisites and terminal rew
+* c001_bee693 (BRANCH) [parent=c000_6c615b | ACTIVE] ep=1 mean_reward=1.238 n=5 skills=1 touched=[skill_library]
     msg: evolve(general_ops_code): +skills(calc_crc_patch) | Analyzed causal chain between probing/prerequisites and terminal rew
-o c000_781244 [SUPERSEDED] ep=0 mean_reward=1.200 n=1 skills=0 touched=[init]
+o c000_6c615b [parent=root | SUPERSEDED] ep=0 mean_reward=1.300 n=1 skills=0 touched=[init]
     msg: init: calibrated clean baseline harness & meta-modules
 ```
 
