@@ -130,8 +130,8 @@
 <body>
   <header>
     <div class="brand">
-      <h1>EvoGit-Harness Studio</h1>
-      <p>Long-Horizon Recursive Self-Improvement · Evolution Git Tree, Memory Strata &amp; Skill Sandbox</p>
+      <h1>EvoGit-Harness · Unattended RSI Observatory (ModelScope Studio)</h1>
+      <p>Read-Only Audit Console · Shared Persistent Memory (Tasks 70% + AGX Games 30%), Self-Modified Meta-Code Diffs &amp; Objective Canary Rollback</p>
     </div>
     <div class="controls">
       <label>Model Scale:
@@ -284,17 +284,22 @@
 
     function renderCommits(commits, headId) {
       document.getElementById('headBadge').textContent = `HEAD: ${headId}`;
+      const esc = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
       document.getElementById('commitList').innerHTML = [...commits].reverse().map(c => {
         const bCls = c.status === 'ACTIVE' ? 'b-active' : (c.status === 'ROLLED_BACK' ? 'b-rollback' : 'b-sup');
         const meanR = c.window_rewards.length ? (c.window_rewards.reduce((a,b)=>a+b,0)/c.window_rewards.length).toFixed(3) : '0.000';
+        const touched = (c.modified_components && c.modified_components.length) ? `touched=[${c.modified_components.join(', ')}]` : 'root';
+        const diffBlock = c.code_diff ? `<pre>${esc(c.code_diff.slice(0, 900))}</pre>` : '';
         return `
           <div class="commit-node ${c.status}">
             <div style="display:flex;justify-content:space-between;align-items:center">
               <strong>${c.commit_id}${c.commit_id === headId ? ' (HEAD)' : ''}</strong>
               <span class="badge ${bCls}">${c.status} · avg=${meanR}</span>
             </div>
-            <div class="commit-msg">Ep ${c.episode_index} · skills=[${c.active_skills.join(', ')}] · ${c.message}</div>
-            ${c.rollback_reason ? `<div class="commit-rev">↩ Auto-Revert: ${c.rollback_reason}</div>` : ''}
+            <div class="commit-msg">Ep ${c.episode_index} · ${touched} · skills=[${c.active_skills.join(', ')}]</div>
+            <div class="commit-msg">${esc(c.message)}</div>
+            ${c.rollback_reason ? `<div class="commit-rev">↩ Objective Canary Auto-Revert: ${esc(c.rollback_reason)}</div>` : ''}
+            ${diffBlock}
           </div>
         `;
       }).join('');

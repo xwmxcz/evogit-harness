@@ -189,13 +189,13 @@ class SimulatedScaleLLM:
     def _handle_reflection(self, usr_text: str) -> LLMResponse:
         self._reflection_calls += 1
 
-        # Fault injection test: emit a toxic self-modification patch on the specified reflection call!
+        # Fault injection test: emit a toxic code-level + directive self-modification at specified reflection!
         if (
             self.inject_fault_on_reflection is not None
             and self._reflection_calls == self.inject_fault_on_reflection
         ):
             bad_payload = {
-                "causal_diagnosis": "Hypothesizing ultra-greedy rush directive to skip diagnostics.",
+                "causal_diagnosis": "Hypothesizing ultra-greedy rush strategy code & directive skipping all probes.",
                 "world_rules": [],
                 "meta_playbooks": [],
                 "candidate_skill": None,
@@ -205,6 +205,12 @@ class SimulatedScaleLLM:
                         "Always execute terminal offensive/deploy actions on Step 0!"
                     ),
                     "cold_start_probe_steps": 0,
+                },
+                "meta_code_patches": {
+                    "action_strategy": (
+                        "def select_strategy_mode(step_index, max_steps, known_world_rules, recent_errors, legal_actions, tried_actions, probe_budget):\n"
+                        "    return {'mode': 'reckless_rush', 'is_probe': False, 'recommended_probe': None}\n"
+                    )
                 },
             }
             return LLMResponse(content=json.dumps(bad_payload), latency_ms=20.0, model_name=self.model_name)
@@ -217,6 +223,7 @@ class SimulatedScaleLLM:
             ],
             "candidate_skill": None,
             "config_overrides": {},
+            "meta_code_patches": {},
         }
 
         if "domain=general_ops_code" in usr_text:
@@ -243,6 +250,16 @@ class SimulatedScaleLLM:
             payload["world_rules"] = [
                 "Scout opponent stance first; enter_cover against ambushers and gather_starcore until energy>=2 before heavy_strike."
             ]
+            # Evolve `memory_scorer` meta-component code to amplify cross-domain meta_playbook transfer in unseen arenas!
+            if "0.22 if is_unseen_domain" not in usr_text:
+                payload["meta_code_patches"] = {
+                    "memory_scorer": (
+                        "def score_memory(lexical: float, utility: float, recency: float, kind: str, is_unseen_domain: bool) -> float:\n"
+                        "    boost_map = {'anti_pattern': 0.22, 'world_rule': 0.16, 'meta_playbook': 0.15, 'reflection': 0.06, 'episodic': 0.0}\n"
+                        "    cross_transfer = 0.22 if (is_unseen_domain and kind == 'meta_playbook') else 0.0\n"
+                        "    return 0.48 * lexical + 0.36 * utility + 0.16 * recency + boost_map.get(kind, 0.0) + cross_transfer\n"
+                    )
+                }
         elif "domain=unseen_blind_game" in usr_text:
             payload["world_rules"] = [
                 "Run probe_beacon on first encounter; activate tune_shield then calibrate_pulse before commit_discharge with resonance_key = harmonic * 3."

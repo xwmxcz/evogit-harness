@@ -1,14 +1,20 @@
-"""Unified Long-Horizon Recursive Self-Improving Agent Harness runtime.
+"""Unified Unattended Long-Horizon Recursive Self-Improving Agent Harness runtime.
 
-EvoGitHarness ties together all 7 official evolution dimensions of AIHT 2027 Topic 4.3:
-① Hierarchical Memory  ② Causal Reflection  ③ Self-Growing Skill Library
-④ Multi-Scale Planning ⑤ Context Budget Compiler ⑥ Cold-Start Exploration
-⑦ Git-like Self-Modification with Canary Auto-Rollback
+EvoGitHarness implements all 7 official evolution dimensions of AIHT 2027 Topic 4.3
+under strict unattended execution (zero human intervention after freeze):
+① Hierarchical 5-Stratum Memory (persisted across both General Tasks & AGX Games)
+② Causal Reflection (guided by self-evolvable `reflection_workflow` code)
+③ Self-Growing Skill Library (AST + isolated subprocess verified Python tools)
+④ Multi-Scale Planning & Decomposition
+⑤ Strict Token-Budget Context Compiler
+⑥ Cold-Start Blind-Rule Exploration (guided by self-evolvable `action_strategy` code)
+⑦ Code-Level Self-Modification & Objective Canary Auto-Rollback (`EvolutionGitTree`)
 """
 
 from __future__ import annotations
 
 import time
+from collections import Counter
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Protocol
@@ -27,13 +33,14 @@ from ..types import (
     MemoryKind,
     ModelTier,
 )
+from .meta_components import MetaModuleRuntime, default_meta_code_snapshot
 from .reflector import CausalReflector
 from .version_tree import EvolutionGitTree
 
 
 @dataclass
 class StepOutcome:
-    """Standardized step feedback returned by any task or AGX game adapter."""
+    """Standardized objective step feedback returned by any task or AGX game adapter."""
 
     observation: str
     reward: float
@@ -44,7 +51,7 @@ class StepOutcome:
 
 
 class EnvironmentSession(Protocol):
-    """Unified environment interface spanning general tasks and AGX multiplayer games."""
+    """Unified environment interface spanning General Tasks and AGX Multiplayer Games."""
 
     spec: EnvironmentSpec
 
@@ -54,7 +61,7 @@ class EnvironmentSession(Protocol):
 
 
 class EvoGitHarness:
-    """Persistent, domain-agnostic RSI Agent Harness."""
+    """Persistent, unattended, domain-agnostic RSI Agent Harness."""
 
     def __init__(
         self,
@@ -80,15 +87,21 @@ class EvoGitHarness:
 
         self.memory = HierarchicalMemoryStore(storage_path=mem_path)
         self.skills = SelfGrowingSkillLibrary(storage_path=skill_path)
+        self.meta_runtime = MetaModuleRuntime(sandbox=self.skills.sandbox)
         self.version_tree = EvolutionGitTree(
             initial_config=initial_cfg,
+            initial_meta_code=self.meta_runtime.snapshot,
             storage_path=tree_path,
             canary_window=canary_window,
             degradation_margin=degradation_margin,
         )
+        # Sync hot-swappable meta-modules with persisted HEAD commit
+        self.meta_runtime.activate_snapshot(self.version_tree.current_meta_code())
+
         self.context_compiler = ContextBudgetCompiler()
         self.planner = MultiScalePlanner()
         self.reflector = CausalReflector()
+        self._domain_episodes: Counter[str] = Counter()
         self.episode_counter: int = sum(len(c.window_rewards) for c in self.version_tree.commits)
 
     @property
@@ -96,13 +109,15 @@ class EvoGitHarness:
         return self.calibration.tier
 
     def audit_clean_initial_state(self) -> tuple[bool, str]:
-        """Verify Topic 4.3 fairness compliance: zero preloaded memories or hardcoded skills."""
+        """Verify Topic 4.3 fairness compliance: zero preloaded memories, skills, or tuned commits."""
         if len(self.memory) != 0:
             return False, f"Initial memory store is non-empty ({len(self.memory)} items)."
         if len(self.skills) != 0:
             return False, f"Initial skill library is non-empty ({len(self.skills)} skills)."
         if len(self.version_tree.commits) != 1:
             return False, "Version tree contains pre-baked evolution commits."
+        if self.version_tree.current_meta_code() != default_meta_code_snapshot():
+            return False, "Meta-components differ from clean domain-agnostic baseline."
         return True, "Clean compliant initial state verified."
 
     def run_episode(
@@ -113,28 +128,51 @@ class EvoGitHarness:
         enable_rsi: bool = True,
         enable_rollback: bool = True,
     ) -> EpisodeTrace:
-        """Execute one task or game match and run post-episode RSI evolution."""
+        """Execute one unattended task or AGX match and run objective RSI evolution."""
         self.episode_counter += 1
         ep_idx = self.episode_counter
+        self._domain_episodes[env.spec.domain] += 1
         t0 = time.perf_counter()
 
         policy = self.version_tree.current_config()
         plan = self.planner.plan_episode(env.spec, self.memory, policy)
+        known_world_rules = self.memory.count_by_kind(MemoryKind.WORLD_RULE, domain_tag=env.spec.domain)
+        is_unseen_domain = known_world_rules == 0
+
         obs, legal_actions = env.reset()
         if not legal_actions:
             legal_actions = list(env.spec.available_actions)
 
         steps: list[ActionStep] = []
         used_memory_ids: set[str] = set()
-        tried_actions: set[str] = set()
+        tried_actions: list[str] = []
         total_reward = 0.0
         malformed_count = 0
+        tool_errors = 0
         episode_success = False
 
         for step_idx in range(max_steps):
-            subgoal, is_probe = plan.subgoal_for_step(step_idx, max_steps)
-            active_skills = self.skills.active_skills(domain_tag=env.spec.domain)
+            base_subgoal, _ = plan.subgoal_for_step(step_idx, max_steps)
 
+            # Execute active hot-swappable `action_strategy` meta-component!
+            try:
+                strat_out = self.meta_runtime.select_strategy_mode(
+                    step_idx,
+                    max_steps,
+                    known_world_rules,
+                    malformed_count + tool_errors,
+                    legal_actions,
+                    tried_actions,
+                    policy.cold_start_probe_steps,
+                )
+            except Exception:
+                strat_out = {"mode": "exploit", "is_probe": False, "recommended_probe": None}
+
+            is_probe = bool(strat_out.get("is_probe", False))
+            strategy_mode = str(strat_out.get("mode", "probe" if is_probe else "exploit"))
+            recommended_probe = strat_out.get("recommended_probe")
+
+            active_skills = self.skills.active_skills(domain_tag=env.spec.domain)
             compiled = self.context_compiler.compile(
                 env_spec=env.spec,
                 observation=obs,
@@ -143,9 +181,11 @@ class EvoGitHarness:
                 policy=policy,
                 memory_store=self.memory,
                 skills=active_skills,
-                subgoal=subgoal,
+                subgoal=f"[{strategy_mode.upper()}] {base_subgoal}",
                 is_probe_step=is_probe,
                 current_episode=ep_idx,
+                scorer_fn=self.meta_runtime.score_memory,
+                is_unseen_domain=is_unseen_domain,
             )
             used_memory_ids.update(compiled.retrieved_memory_ids)
 
@@ -153,16 +193,22 @@ class EvoGitHarness:
                 compiled_system=compiled.system_prompt,
                 compiled_user=compiled.user_prompt,
                 legal_actions=legal_actions,
-                tried_actions=tried_actions,
+                tried_actions=set(tried_actions),
                 is_probe=is_probe,
+                recommended_probe=recommended_probe if isinstance(recommended_probe, str) else None,
             )
             if had_parse_err:
                 malformed_count += 1
 
-            tried_actions.add(action)
+            if action not in tried_actions:
+                tried_actions.append(action)
+
             outcome = env.step(action, action_args)
             total_reward += outcome.reward
             episode_success = episode_success or outcome.success
+            env_err = outcome.info.get("error")
+            if env_err:
+                tool_errors += 1
 
             steps.append(
                 ActionStep(
@@ -171,10 +217,11 @@ class EvoGitHarness:
                     thought=thought,
                     action=action,
                     action_args=action_args,
+                    strategy_mode=strategy_mode,
                     skill_invoked=skill_name,
                     skill_output=skill_out,
                     reward=outcome.reward,
-                    error="malformed_llm_json" if had_parse_err else outcome.info.get("error"),
+                    error="malformed_llm_json" if had_parse_err else env_err,
                     is_probe_step=is_probe,
                 )
             )
@@ -195,36 +242,40 @@ class EvoGitHarness:
             total_reward=round(total_reward, 4),
             success=episode_success,
             malformed_outputs=malformed_count,
+            tool_errors=tool_errors,
             elapsed_sec=round(elapsed, 4),
         )
 
-        # Credit assignment on retrieved memories
+        # 1. Autonomous credit assignment on retrieved memories
         self.memory.update_utility(
             list(used_memory_ids),
             episode_success=episode_success,
             reward_delta=total_reward,
         )
 
-        # Canary auto-rollback check on current HEAD commit
+        # 2. 100% Autonomous Objective Canary Auto-Rollback check
         rolled_back, failed_commit, reason = self.version_tree.record_outcome_and_check_canary(
             reward=total_reward,
             malformed_outputs=malformed_count,
             enable_rollback=enable_rollback and enable_rsi,
         )
         if rolled_back and failed_commit is not None:
+            # Atomically restore parent skills AND parent Python meta-components!
             self.skills.sync_active_set(self.version_tree.head.active_skills)
+            self.meta_runtime.activate_snapshot(self.version_tree.current_meta_code())
             self.memory.add(
                 MemoryKind.ANTI_PATTERN,
-                f"Avoid rolled-back modification '{failed_commit.message}': {reason}",
+                f"Avoid rolled-back self-modification '{failed_commit.message}': {reason}",
                 domain_tag="*",
                 tags=["rollback", "self_mod_guard"],
                 episode_index=ep_idx,
                 source_commit=failed_commit.commit_id,
                 initial_utility=0.95,
             )
-            trace.summary = f"Canary Rollback triggered -> reverted {failed_commit.commit_id} ({reason})"
+            trace.summary = f"Canary Auto-Rollback -> reverted {failed_commit.commit_id} ({reason})"
             return trace
 
+        # 3. Post-episode reflection & code-level evolution
         if enable_rsi:
             self._evolve_after_episode(trace, ep_idx)
 
@@ -238,6 +289,7 @@ class EvoGitHarness:
         legal_actions: list[str],
         tried_actions: set[str],
         is_probe: bool,
+        recommended_probe: str | None = None,
     ) -> tuple[str, str, dict[str, Any], str | None, str | None, bool]:
         messages = [
             {"role": "system", "content": compiled_system},
@@ -253,8 +305,10 @@ class EvoGitHarness:
         except Exception:
             had_parse_err = True
             if is_probe:
-                fallback = self.planner.pick_untried_probe_action(legal_actions, tried_actions) or (
-                    legal_actions[0] if legal_actions else "noop"
+                fallback = (
+                    recommended_probe
+                    or self.planner.pick_untried_probe_action(legal_actions, tried_actions)
+                    or (legal_actions[0] if legal_actions else "noop")
                 )
             else:
                 fallback = legal_actions[0] if legal_actions else "noop"
@@ -268,7 +322,6 @@ class EvoGitHarness:
             ok, res, err = self.skills.invoke(skill_name, skill_input)
             skill_out = str(res) if ok else f"SKILL_ERR:{err}"
 
-            # Allow skill calculation to inform action_args if requested
             if ok and isinstance(res, dict) and "recommended_action" in res:
                 cand_act = str(res["recommended_action"])
                 if not legal_actions or cand_act in legal_actions:
@@ -279,14 +332,12 @@ class EvoGitHarness:
         action = str(parsed.get("action", "")).strip()
         action_args = parsed.get("action_args") if isinstance(parsed.get("action_args"), dict) else {}
 
-        # Cold-start probe override when model repeats already-probed actions
         if is_probe and action in tried_actions:
-            probe_alt = self.planner.pick_untried_probe_action(legal_actions, tried_actions)
-            if probe_alt:
+            probe_alt = recommended_probe or self.planner.pick_untried_probe_action(legal_actions, tried_actions)
+            if probe_alt and probe_alt in legal_actions:
                 action = probe_alt
                 thought = f"[Cold-Start Probe Override] Testing untried action '{action}'. {thought}"
 
-        # Enforce legal action mask safety
         if legal_actions and action not in legal_actions:
             had_parse_err = True
             action = legal_actions[0]
@@ -295,16 +346,35 @@ class EvoGitHarness:
 
     def _evolve_after_episode(self, trace: EpisodeTrace, ep_idx: int) -> None:
         policy = self.version_tree.current_config()
+
+        # Execute active hot-swappable `reflection_workflow` meta-component!
+        try:
+            refl_plan = self.meta_runtime.configure_reflection(
+                trace.success,
+                trace.total_reward,
+                trace.malformed_outputs,
+                self.model_tier.value,
+                self._domain_episodes[trace.env_spec.domain],
+            )
+        except Exception:
+            refl_plan = {
+                "focus": "extract_reusable_skill_and_cross_domain_transfer",
+                "allow_self_mod": policy.reflection_depth >= 2,
+                "max_meta_rules": 3,
+            }
+
         diagnosis, patch = self.reflector.reflect(
             trace=trace,
             policy=policy,
             backend=self.backend,
             existing_skills=self.skills.active_skill_names(),
+            active_meta_code=self.meta_runtime.snapshot,
+            reflection_plan=refl_plan,
         )
         trace.summary = diagnosis
         head_cid = self.version_tree.head_id
 
-        # 1. Persist compressed episodic & reflection memories
+        # 1. Persist compressed episodic & causal reflection memories
         self.memory.add(
             MemoryKind.EPISODIC,
             f"[{trace.env_spec.env_id}] success={trace.success} reward={trace.total_reward:.2f}: {diagnosis}",
@@ -351,23 +421,37 @@ class EvoGitHarness:
             if ok:
                 newly_registered.append(sk.name)
 
-        # 4. Commit any policy or skill evolution into EvolutionGitTree
-        if patch.config_overrides or newly_registered:
+        # 4. Sandbox-verify candidate code-level meta-component self-modifications!
+        verified_meta_map: dict[str, str] | None = None
+        rewritten_meta_names: list[str] = []
+        if patch.meta_code_patches:
+            ok_meta, _meta_msg, staged_map = self.meta_runtime.verify_and_stage(patch.meta_code_patches)
+            if ok_meta and staged_map != self.meta_runtime.snapshot:
+                verified_meta_map = staged_map
+                rewritten_meta_names = sorted(patch.meta_code_patches.keys())
+
+        # 5. Commit prompt/budget overrides, new skills, and/or rewritten meta-component code!
+        if patch.config_overrides or newly_registered or verified_meta_map is not None:
             next_cfg = policy.clone()
             for k, v in patch.config_overrides.items():
                 if hasattr(next_cfg, k):
                     setattr(next_cfg, k, v)
 
             commit_parts: list[str] = []
+            if rewritten_meta_names:
+                commit_parts.append(f"meta_code({','.join(rewritten_meta_names)})")
             if newly_registered:
                 commit_parts.append(f"+skills({','.join(newly_registered)})")
             if patch.config_overrides:
                 commit_parts.append(f"cfg({','.join(patch.config_overrides.keys())})")
-            msg = f"evolve({trace.env_spec.domain}): {' '.join(commit_parts)} | {diagnosis[:72]}"
+            msg = f"evolve({trace.env_spec.domain}): {' '.join(commit_parts)} | {diagnosis[:68]}"
 
-            self.version_tree.commit(
+            committed, _c_msg, _node = self.version_tree.commit(
                 next_cfg,
                 self.skills.active_skill_names(),
                 episode_index=ep_idx,
                 message=msg,
+                new_meta_code=verified_meta_map,
             )
+            if committed and verified_meta_map is not None:
+                self.meta_runtime.activate_snapshot(self.version_tree.current_meta_code())

@@ -1,10 +1,11 @@
-"""Git-like transactional self-modification version tree with Canary Auto-Rollback.
+"""Git-like transactional self-modification version tree with Objective Canary Auto-Rollback.
 
-Implements Topic 4.3 Dimension ⑦ (Self-Modification & Degradation Rollback):
-- Every prompt/config/skill self-modification creates an immutable commit node.
-- Regression gate blocks out-of-bounds edits, bloated directives, and known bad hashes.
-- Sliding-window Canary monitor compares live performance & malformed-output spikes
-  against the stable parent commit and automatically reverts degrading patches.
+Implements Topic 4.3 Dimension ⑦ (Self-Modification & Autonomous Degradation Rollback):
+- Versions prompts/budgets (`config_snapshot`), synthesized skills (`active_skills`),
+  AND the Harness's own Python meta-modules (`meta_code_snapshot`: memory_scorer,
+  action_strategy, reflection_workflow) with unified Git diffs (`code_diff`).
+- 100% autonomous Canary monitor driven strictly by objective environment signals
+  (reward moving window + malformed/tool fault spikes) with zero human intervention.
 """
 
 from __future__ import annotations
@@ -15,14 +16,16 @@ from pathlib import Path
 from typing import Any
 
 from ..types import EvolutionCommit, HarnessPolicyConfig
+from .meta_components import compute_meta_diff, default_meta_code_snapshot
 
 
 class EvolutionGitTree:
-    """Version control engine for agent self-modification and automatic rollback."""
+    """Version control engine for prompt, skill, and meta-component code evolution."""
 
     def __init__(
         self,
         initial_config: HarnessPolicyConfig,
+        initial_meta_code: dict[str, str] | None = None,
         storage_path: Path | None = None,
         canary_window: int = 2,
         degradation_margin: float = 0.15,
@@ -38,12 +41,16 @@ class EvolutionGitTree:
         if self.storage_path and self.storage_path.exists():
             self.load()
         if not self.head_id:
+            meta_init = initial_meta_code or default_meta_code_snapshot()
             root = self._make_commit(
                 parent_id=None,
                 episode_index=0,
-                message="init: calibrated clean baseline harness configuration",
+                message="init: calibrated clean baseline harness & meta-modules",
                 config=initial_config,
                 active_skills=[],
+                meta_code=meta_init,
+                modified_components=[],
+                code_diff="",
             )
             self._commits[root.commit_id] = root
             self._order.append(root.commit_id)
@@ -61,12 +68,18 @@ class EvolutionGitTree:
     def current_config(self) -> HarnessPolicyConfig:
         return HarnessPolicyConfig.from_dict(self.head.config_snapshot)
 
+    def current_meta_code(self) -> dict[str, str]:
+        snap = default_meta_code_snapshot()
+        snap.update(self.head.meta_code_snapshot or {})
+        return snap
+
     def validate_candidate(
         self,
         candidate: HarnessPolicyConfig,
         active_skills: list[str],
+        meta_code: dict[str, str] | None = None,
     ) -> tuple[bool, str]:
-        """Static regression gate preventing prompt bloat and repeat failures."""
+        """Static regression gate preventing prompt bloat and blacklisted bad commits."""
         directive = candidate.system_directive.strip()
         if len(directive) < 16:
             return False, "Directive too short (<16 chars)."
@@ -79,9 +92,10 @@ class EvolutionGitTree:
         if not (0 <= candidate.cold_start_probe_steps <= 6):
             return False, f"Invalid cold_start_probe_steps={candidate.cold_start_probe_steps}."
 
-        fp = self._fingerprint(candidate, active_skills)
+        effective_meta = meta_code if meta_code is not None else self.current_meta_code()
+        fp = self._fingerprint(candidate, active_skills, effective_meta)
         if fp in self._blacklisted_hashes:
-            return False, "Configuration matches a previously rolled-back anti-pattern."
+            return False, "Candidate state matches a previously rolled-back anti-pattern."
         return True, "ok"
 
     def commit(
@@ -91,18 +105,37 @@ class EvolutionGitTree:
         *,
         episode_index: int,
         message: str,
+        new_meta_code: dict[str, str] | None = None,
     ) -> tuple[bool, str, EvolutionCommit]:
-        """Validate and commit a new harness configuration snapshot."""
-        ok, reason = self.validate_candidate(new_config, active_skills)
+        """Validate and commit a new harness config, skill set, and/or rewritten meta-code."""
+        prev_meta = self.current_meta_code()
+        merged_meta = dict(prev_meta)
+        if new_meta_code:
+            merged_meta.update(new_meta_code)
+
+        ok, reason = self.validate_candidate(new_config, active_skills, merged_meta)
         if not ok:
             return False, reason, self.head
 
-        # Skip no-op commits
         if (
             new_config.to_dict() == self.head.config_snapshot
             and sorted(active_skills) == sorted(self.head.active_skills)
+            and merged_meta == prev_meta
         ):
             return False, "No-op modification skipped.", self.head
+
+        modified_comps = [k for k in merged_meta if merged_meta.get(k) != prev_meta.get(k)]
+        if new_config.to_dict() != self.head.config_snapshot:
+            modified_comps.append("policy_config")
+        if sorted(active_skills) != sorted(self.head.active_skills):
+            modified_comps.append("skill_library")
+
+        diff_text = compute_meta_diff(
+            old_cfg=self.head.config_snapshot,
+            new_cfg=new_config.to_dict(),
+            old_meta=prev_meta,
+            new_meta=merged_meta,
+        )
 
         parent = self.head
         if parent.status == "ACTIVE":
@@ -114,6 +147,9 @@ class EvolutionGitTree:
             message=message,
             config=new_config,
             active_skills=sorted(active_skills),
+            meta_code=merged_meta,
+            modified_components=modified_comps,
+            code_diff=diff_text,
         )
         self._commits[node.commit_id] = node
         self._order.append(node.commit_id)
@@ -128,7 +164,7 @@ class EvolutionGitTree:
         *,
         enable_rollback: bool = True,
     ) -> tuple[bool, EvolutionCommit | None, str]:
-        """Record episode metrics on HEAD and automatically revert if Canary fails."""
+        """Record objective episode metrics on HEAD and automatically revert if Canary fails."""
         head = self.head
         head.window_rewards.append(round(reward, 4))
         head.window_errors.append(int(malformed_outputs))
@@ -145,14 +181,13 @@ class EvolutionGitTree:
         rollback_reason = ""
         parent_err_baseline = parent.mean_errors if parent.window_errors else 0.0
 
-        # Trigger 1: Hard structural regression (e.g. broken JSON / format crash spike)
+        # Trigger 1: Hard structural/execution fault spike
         if malformed_outputs >= 2 and malformed_outputs > parent_err_baseline + 1.0:
             rollback_reason = (
-                f"Canary structural fault: malformed_outputs={malformed_outputs} "
+                f"Canary structural fault: errors={malformed_outputs} "
                 f"(parent_baseline={parent_err_baseline:.2f})"
             )
-
-        # Trigger 2: Sliding-window reward degradation vs parent baseline
+        # Trigger 2: Objective sliding-window reward degradation vs parent baseline
         elif (
             len(head.window_rewards) >= self.canary_window
             and len(parent.window_rewards) >= 1
@@ -167,12 +202,15 @@ class EvolutionGitTree:
             self.save()
             return False, None, ""
 
-        # Execute transactional rollback to stable parent
         failed_commit = head
         failed_commit.status = "ROLLED_BACK"
         failed_commit.rollback_reason = rollback_reason
         bad_cfg = HarnessPolicyConfig.from_dict(failed_commit.config_snapshot)
-        self._blacklisted_hashes.add(self._fingerprint(bad_cfg, failed_commit.active_skills))
+        bad_meta = default_meta_code_snapshot()
+        bad_meta.update(failed_commit.meta_code_snapshot or {})
+        self._blacklisted_hashes.add(
+            self._fingerprint(bad_cfg, failed_commit.active_skills, bad_meta)
+        )
 
         parent.status = "ACTIVE"
         self.head_id = parent.commit_id
@@ -186,9 +224,11 @@ class EvolutionGitTree:
             c = self._commits[cid]
             head_marker = " (HEAD)" if cid == self.head_id else ""
             symbol = "*" if c.status == "ACTIVE" else ("x" if c.status == "ROLLED_BACK" else "o")
+            comps = ",".join(c.modified_components) if c.modified_components else "init"
             lines.append(
                 f"{symbol} {c.commit_id}{head_marker} [{c.status}] ep={c.episode_index} "
-                f"mean_reward={c.mean_reward:.3f} n={len(c.window_rewards)} skills={len(c.active_skills)}"
+                f"mean_reward={c.mean_reward:.3f} n={len(c.window_rewards)} "
+                f"skills={len(c.active_skills)} touched=[{comps}]"
             )
             lines.append(f"    msg: {c.message}")
             if c.rollback_reason:
@@ -203,9 +243,12 @@ class EvolutionGitTree:
         message: str,
         config: HarnessPolicyConfig,
         active_skills: list[str],
+        meta_code: dict[str, str],
+        modified_components: list[str],
+        code_diff: str,
     ) -> EvolutionCommit:
         seq = len(self._order)
-        fp = self._fingerprint(config, active_skills)[:6]
+        fp = self._fingerprint(config, active_skills, meta_code)[:6]
         cid = f"c{seq:03d}_{fp}"
         return EvolutionCommit(
             commit_id=cid,
@@ -214,12 +257,22 @@ class EvolutionGitTree:
             message=message,
             config_snapshot=config.to_dict(),
             active_skills=list(active_skills),
+            meta_code_snapshot=dict(meta_code),
+            modified_components=list(modified_components),
+            code_diff=code_diff,
             status="ACTIVE",
         )
 
     @staticmethod
-    def _fingerprint(config: HarnessPolicyConfig, active_skills: list[str]) -> str:
-        raw = json.dumps({"cfg": config.to_dict(), "skills": sorted(active_skills)}, sort_keys=True)
+    def _fingerprint(
+        config: HarnessPolicyConfig,
+        active_skills: list[str],
+        meta_code: dict[str, str],
+    ) -> str:
+        raw = json.dumps(
+            {"cfg": config.to_dict(), "skills": sorted(active_skills), "meta": meta_code},
+            sort_keys=True,
+        )
         return hashlib.sha1(raw.encode("utf-8")).hexdigest()
 
     def save(self) -> None:

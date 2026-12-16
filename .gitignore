@@ -8,5 +8,6 @@ build/
 venv/
 .pytest_cache/
 .evogit_state/
+.evogit_desktop/
 benchmarks/results/*.tmp
 .env

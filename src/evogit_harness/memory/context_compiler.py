@@ -49,6 +49,8 @@ class ContextBudgetCompiler:
         subgoal: str,
         is_probe_step: bool,
         current_episode: int,
+        scorer_fn: Any = None,
+        is_unseen_domain: bool = False,
     ) -> CompiledContext:
         budget = max(512, policy.context_token_budget)
         query = f"{env_spec.domain} {env_spec.description} {subgoal} {observation[:400]}"
@@ -60,6 +62,8 @@ class ContextBudgetCompiler:
             current_episode=current_episode,
             kinds=[MemoryKind.ANTI_PATTERN],
             limit=2,
+            scorer_fn=scorer_fn,
+            is_unseen_domain=is_unseen_domain,
         )
         world_rules = memory_store.retrieve(
             query,
@@ -67,6 +71,8 @@ class ContextBudgetCompiler:
             current_episode=current_episode,
             kinds=[MemoryKind.WORLD_RULE],
             limit=max(2, policy.max_memory_items // 2),
+            scorer_fn=scorer_fn,
+            is_unseen_domain=is_unseen_domain,
         )
         playbooks = memory_store.retrieve(
             query,
@@ -74,6 +80,8 @@ class ContextBudgetCompiler:
             current_episode=current_episode,
             kinds=[MemoryKind.META_PLAYBOOK, MemoryKind.REFLECTION, MemoryKind.EPISODIC],
             limit=policy.max_memory_items,
+            scorer_fn=scorer_fn,
+            is_unseen_domain=is_unseen_domain,
         )
 
         # Deduplicate retrieved items while preserving priority order

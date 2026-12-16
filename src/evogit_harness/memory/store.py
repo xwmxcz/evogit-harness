@@ -15,6 +15,7 @@ import math
 import re
 from collections import Counter
 from pathlib import Path
+from typing import Callable
 
 from ..types import MemoryItem, MemoryKind
 
@@ -114,8 +115,10 @@ class HierarchicalMemoryStore:
         current_episode: int = 0,
         kinds: list[MemoryKind] | None = None,
         limit: int = 6,
+        scorer_fn: Callable[[float, float, float, str, bool], float] | None = None,
+        is_unseen_domain: bool = False,
     ) -> list[MemoryItem]:
-        """Hybrid BM25-like + utility + recency retrieval across matching & universal strata."""
+        """Hybrid BM25-like + utility + recency retrieval (supports evolved meta-scorer)."""
         candidates = [
             it
             for it in self._items.values()
@@ -157,16 +160,22 @@ class HierarchicalMemoryStore:
             age = max(0, current_episode - item.last_used_episode)
             recency = math.exp(-0.08 * age)
 
-            # Stratum priority boost: anti-patterns & verified world rules carry high precision
-            stratum_boost = {
-                MemoryKind.ANTI_PATTERN: 0.18,
-                MemoryKind.WORLD_RULE: 0.14,
-                MemoryKind.META_PLAYBOOK: 0.12,
-                MemoryKind.REFLECTION: 0.06,
-                MemoryKind.EPISODIC: 0.0,
-            }[item.kind]
-
-            score = 0.50 * lexical + 0.32 * item.utility_score + 0.18 * recency + stratum_boost
+            if scorer_fn is not None:
+                try:
+                    score = float(
+                        scorer_fn(lexical, item.utility_score, recency, item.kind.value, is_unseen_domain)
+                    )
+                except Exception:
+                    score = 0.50 * lexical + 0.32 * item.utility_score + 0.18 * recency
+            else:
+                stratum_boost = {
+                    MemoryKind.ANTI_PATTERN: 0.18,
+                    MemoryKind.WORLD_RULE: 0.14,
+                    MemoryKind.META_PLAYBOOK: 0.12,
+                    MemoryKind.REFLECTION: 0.06,
+                    MemoryKind.EPISODIC: 0.0,
+                }[item.kind]
+                score = 0.50 * lexical + 0.32 * item.utility_score + 0.18 * recency + stratum_boost
             scored.append((score, item))
 
         scored.sort(key=lambda pair: pair[0], reverse=True)

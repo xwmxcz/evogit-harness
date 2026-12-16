@@ -1,173 +1,155 @@
 # EvoGit-Harness
 
-> **Transactional, Scale-Aware Recursive Self-Improving (RSI) Agent Harness for Long-Horizon Tasks & Multi-Agent Arenas**
+> **Unattended, Code-Level Recursive Self-Improving (RSI) Agent Harness for Long-Horizon Tasks & Multi-Agent Arenas**
 >
-> 面向长程通用任务与多智能体博弈竞技场（AGX）的**类 Git 事务级自进化与自动回退 Agent 框架**（MIT License · 零第三方运行时依赖 · 原生适配小/中/大三尺寸开源模型）
+> 面向长程通用任务（70%）与 AGX 多智能体竞技场（30%，含未知盲测新游戏）的**无人值守代码级自进化与客观金丝雀自动回退 Agent 框架**（MIT License · 零第三方运行时依赖 · 原生支持魔搭创空间 Studio / Agent 智能工坊托管）
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-blue.svg)](pyproject.toml)
+[![ModelScope Studio Ready](https://img.shields.io/badge/ModelScope-Studio%20%2F%20Agent%20Hosted-624aff.svg)](https://modelscope.cn)
 [![Zero Runtime Deps](https://img.shields.io/badge/Dependencies-Zero%20Mandatory-brightgreen.svg)](pyproject.toml)
 
 ![EvoGit-Harness Trajectory & Canary Auto-Rollback](assets/ablation_overview.svg)
 
 ---
 
-## 1. 为什么需要 EvoGit-Harness？（核心解决的三大痛点）
+## 1. 核心定位：基础模型不变，让 Harness 真正“改进自己的学习方法”
 
-在固定底层模型参数不变（Frozen Foundation Models）的**长程递归自我改进（Long-Horizon RSI）**场景中，传统自进化 Agent 往往死于以下三个通病：
+在底层基础大模型权重完全冻结（Frozen Foundation Models）且**封闭赛季整月全程无人干预（Zero Human Intervention）**的条件下，**EvoGit-Harness** 针对长程递归自我改进（Long-Horizon RSI）的三大核心难题给出工程级解法：
 
-1. **自我修改退化雪崩（Self-Modification Collapse）**：Agent 直接覆盖自己的 System Prompt 或策略参数，经历十几个任务后提示词膨胀、逻辑冲突，性能断崖式下跌且无法自愈。
-2. **经验难以跨领域迁移（Overfitting to Single Tasks）**：仅用向量库检索原始轨迹（Episodic RAG），换到新领域任务或**赛前未公开规则的盲测新游戏**时无法快速上手。
-3. **小尺寸模型水土不服（Small-Model Fragility）**：同一套复杂反思提示词在大模型上有效，在**小模型**上却频繁引发上下文溢出、JSON 格式崩溃与算术心算错误。
-
-**EvoGit-Harness** 将**版本控制系统（Git）+ 金丝雀发布自动回退（Canary Auto-Rollback）+ 沙箱代码技能编译（Verified Skill Synthesis）+ 模型容量自适应探针（Scale-Aware Calibration）**融为一体，构建了一套干净、可审计、零预置答案的通用 RSI Agent 运行时。
+1. **代码级元自我修改 + 纯客观金丝雀自动回退（Code-Level Self-Modification & Objective Canary Rollback）**：
+   突破“只调几个参数或改改 Prompt”的表层调优——框架把自身的 **`记忆检索打分器 (memory_scorer.py)`**、**`决策与探索策略代码 (action_strategy.py)`**、**`复盘流程控制器 (reflection_workflow.py)`** 以及 **`系统提示词配置`** 全部设计为可在沙箱契约自测后热替换的一等可演化 Python 元模块，由 `EvolutionGitTree` 记录完整代码 `git diff`。一旦后续任务/对局客观奖励回撤或故障飙升，**无需人工介入即可自动原子回滚全部代码与配置**，并写入 `ANTI_PATTERN` 禁忌库。
+2. **单一跨界大脑与盲测新游戏快速上手（Unified Cross-Domain Memory & Cold-Start Probing）**：
+   同一份五层记忆库与自生长技能库全程贯穿 **5 类通用长程任务**与 **AGX 9 款多人游戏**。复盘时强制去领域名抽象出通用 `META_PLAYBOOK`，配合未知环境下的 `Cold-Start Rule Probe` 冷启动规则探测协议，在进场才给规则的盲测新游戏中快速摸清机制。
+3. **不硬编码模型名的三尺寸自适应（Scale-Aware Calibration across Small / Medium / Large）**：
+   启动时通过行为微探针自动标定小/中/大模型容量档位：对**小模型**自动收紧上下文预算、锁定高风险元代码自改写，重点依靠**编译进沙箱的确定性 Python 技能**托底执行精度；对**中/大模型**开放完整的代码级元进化能力。
 
 ---
 
-## 2. 系统架构（System Architecture）
+## 2. 系统架构（Unattended Service Architecture）
 
 ```mermaid
 flowchart TD
-     Probe["ScaleAwareAdapter<br/>启动容量微探针 (Small / Medium / Large)"] --> Tree["EvolutionGitTree<br/>版本化策略配置快照 (HEAD Commit)"]
-    Tree --> Planner["MultiScalePlanner<br/>多级目标分解 & 盲测冷启动规则探测 (Cold-Start Probe)"]
-    Planner --> Compiler["ContextBudgetCompiler<br/>严格 Token 预算上下文动态组装"]
-    Mem[("HierarchicalMemoryStore<br/>五层持久化记忆<br/>Episodic / WorldRule / Reflection /<br/>MetaPlaybook / AntiPattern")] --> Compiler
-    Skills[("SelfGrowingSkillLibrary<br/>AST 静态校验 + 隔离子进程自测<br/>可执行 Python 技能库")] --> Compiler
-    Compiler --> LLM["Frozen Foundation Model<br/>(ModelScope / OpenAI-Compatible API)"]
-    LLM --> Env["Unified Environment Adapter<br/>通用长程任务流 & AGX (ga_env / action_mask) 游戏竞技场"]
-    Env --> Canary{"Canary 退化监控<br/>滑动奖励下滑 / 格式异常飙升?"}
-    Canary -- "检测到退化" --> Rollback["自动 Revert 至稳定父提交<br/>写入 AntiPattern 禁忌库防重犯"]
+    Platform["魔搭评测平台任务下发 & AGX (agx.cool) 9款多人游戏调度"] --> API["Unattended ModelScope Server (app.py :7860)<br/>POST /v1/tasks/dispatch · POST /v1/games/episode"]
+    Probe["ScaleAwareAdapter<br/>启动容量微探针 (Small / Medium / Large)"] --> Tree["EvolutionGitTree (HEAD Commit)<br/>版本化策略 + 三大可自改写 Python 元模块"]
+    API --> Strat["MetaModule: action_strategy.py<br/>多级规划 & 盲测冷启动规则探测 (Cold-Start Probe)"]
+    Tree --> Strat
+    Strat --> Compiler["ContextBudgetCompiler<br/>严格 Token 预算上下文动态组装"]
+    Mem[("HierarchicalMemoryStore (五层跨界记忆)<br/>由可自改写元模块 memory_scorer.py 动态打分检索")] --> Compiler
+    Skills[("SelfGrowingSkillLibrary<br/>AST 白名单 + 隔离子进程自测 Python 技能库")] --> Compiler
+    Compiler --> LLM["Frozen Foundation Model<br/>(魔搭 API-Inference / vLLM / OpenAI 兼容接口)"]
+    LLM --> Canary{"100% 客观 Canary 退化监控<br/>奖励窗口下滑 / 工具或格式异常激增?"}
+    Canary -- "检测到退化" --> Rollback["自动原子 Revert 代码/技能/配置至稳定父提交<br/>写入 AntiPattern 禁忌库防重犯"]
     Rollback --> Tree
-    Canary -- "表现健康" --> Reflector["CausalReflector<br/>因果归因 · 去领域元经验蒸馏 · 新技能/配置补丁提案"]
-    Reflector --> Mem
-    Reflector --> Skills
-    Reflector -->|"通过回归门禁后 Commit"| Tree
+    Canary -- "表现健康" --> ReflFlow["MetaModule: reflection_workflow.py<br/>CausalReflector 因果归因 · 元经验蒸馏 · 元代码/技能补丁"]
+    ReflFlow --> Mem
+    ReflFlow --> Skills
+    ReflFlow -->|"通过 AST + 契约断言门禁后 Commit (附 Git Diff)"| Tree
 ```
 
-### 对齐长程 RSI 七大核心维度
+### 对齐课题 4.3 七大进化维度
 
-| 进化维度 | EvoGit-Harness 核心模块 | 关键机制设计 |
+| 进化维度 | 核心模块路径 | 关键无人值守机制 |
 | :--- | :--- | :--- |
-| **① 记忆（Memory）** | `memory/store.py` | 五层分离（`EPISODIC` / `WORLD_RULE` / `REFLECTION` / `META_PLAYBOOK` / `ANTI_PATTERN`），BM25+效用分+时间衰减混合检索，近重复自动合并与低效记忆遗忘。 |
-| **② 复盘与反思（Reflection）** | `evolution/reflector.py` | 因果成败归因 + **强制去领域名抽象（De-contextualization）**，确保提炼的 `META_PLAYBOOK` 可跨任务、跨未知新游戏迁移。 |
-| **③ 技能库（Skill Library）** | `skills/sandbox.py`, `library.py` | Agent 自主合成 Python 工具函数，必须通过 **AST 安全白名单 + 隔离子进程超时单元测试（`assert`）** 方可入库；在线跟踪成功率，低可靠度自动隔离。 |
-| **④ 规划与分解（Planning）** | `planner/planner.py` | 赛季 → 领域 → 单局三级规划：冷启动探测期 → 核心策略执行期 → 约束校验收尾期。 |
-| **⑤ 上下文管理（Context）** | `memory/context_compiler.py` | 按模型容量严格限制 Token 预算，优先注入 `ANTI_PATTERN` 护栏与已验证规则，历史轨迹自动折叠为单行状态摘要。 |
-| **⑥ 探索与学习（Exploration）** | `planner/planner.py` | 进入零先验规则的**盲测新游戏/陌生领域**时自动触发 `Cold-Start Probe Protocol` 优先覆盖安全探测动作；随领域熟悉度按 UCB 规律平滑衰减探索率。 |
-| **⑦ 自我修改与回退（Self-Mod）** | `evolution/version_tree.py` | **类 Git 版本树（`commit / revert`）**：静态门禁拦截超长膨胀提示词；金丝雀窗口实时监控奖励均值与格式报错，一旦改坏立即自动回退至父提交并拉黑该补丁指纹。 |
+| **① 记忆（Memory）** | `memory/store.py`, `evolution/meta_components.py` | 五层解耦（`ANTI_PATTERN` / `WORLD_RULE` / `META_PLAYBOOK` / `REFLECTION` / `EPISODIC`），近重复合并与低效遗忘，检索打分函数 `score_memory` 本身可由 Agent 自主改写演进。 |
+| **② 复盘与反思（Reflection）** | `evolution/reflector.py` | 由可演进元模块 `configure_reflection` 动态调度复盘焦点，强制剥离具体环境 ID 提炼跨领域 `META_PLAYBOOK`。 |
+| **③ 技能库（Skill Library）** | `skills/sandbox.py`, `skills/library.py` | Agent 自主合成 Python 代码技能，经 **AST 安全白名单 + 隔离子进程硬超时 `assert` 自测**后入库；在线低可靠度自动下线隔离。 |
+| **④ 规划与分解（Planning）** | `planner/planner.py` | 赛季 → 领域 → 单局多级目标分解（冷启动规则探测期 → 核心执行期 → 约束核验期）。 |
+| **⑤ 上下文管理（Context）** | `memory/context_compiler.py` | 按模型档位严格卡死 Token 预算，早期轨迹自动折叠为单行累计状态摘要，长程运行整月不爆上下文。 |
+| **⑥ 探索与学习（Exploration）** | `planner/planner.py`, `meta_components.py` | 由可演进策略代码 `select_strategy_mode` 控制：零先验规则时自动优先遍历安全探测动作，随熟悉度按 UCB 平滑衰减探索率。 |
+| **⑦ 自我修改与回退（Self-Mod）** | `evolution/version_tree.py`, `meta_components.py` | 同时版本化管理 **提示词策略 + 技能集 + 三大核心 Python 元模块代码（附统一 `git diff`）**；纯客观金丝雀监控发现退化立即自动回滚。 |
 
 ---
 
-## 3. 快速开始（Quickstart）
+## 3. 快速开始与魔搭创空间（ModelScope Studio）托管
 
-本项目**零强制第三方依赖**（仅需 Python 3.10+ 标准库即可开箱运行全部测试、公平性审计与多尺寸消融基准）。
+本项目**零强制第三方运行时依赖**（仅需 Python 3.10+ 标准库即可运行全部测试、公平性审计、多尺寸基准与魔搭托管服务）。
 
 ```bash
 # 1. 安装（开发模式）
 pip install -e .
 
-# 2. 运行全套单元测试与沙箱安全测试
+# 2. 运行全套 11 项单元与无人值守集成测试
 python -m unittest discover -s tests -v
 
-# 3. 运行公平性合规审计（校验初始记忆库=0、初始技能库=0、无预置作弊提交）
+# 3. 运行公平性合规审计（校验初始记忆=0、初始技能=0、元模块为洁净领域无关基线）
 evogit audit
 
-# 4. 无需 API Key，一键复现小/中/大三尺寸模型 12 轮跨领域 RSI 消融实验
+# 4. 一键复现小/中/大三尺寸模型 12 轮跨领域 + 代码级自修改与自动回退消融实验
 evogit benchmark --provider simulated
 
-# 5. 启动内置交互式可视化控制台 EvoGit Studio（浏览器查看版本回退树、记忆效用分与沙箱技能源码）
-evogit ui --port 8765
+# 5. 启动魔搭创空间 / Agent 智能工坊无人值守服务端 & 只读进化监控台（默认 0.0.0.0:7860）
+python app.py
+# 或：evogit serve --host 0.0.0.0 --port 7860
 ```
 
-### 接入魔搭（ModelScope）/ vLLM / OpenAI 真实开源模型
+### 无人值守统一评测与审计 HTTP 接口（`app.py`）
+
+* `GET /health` — 服务就绪状态、探针标定的模型档位（`small`/`medium`/`large`）、当前 `HEAD` Commit 与活跃技能列表
+* `POST /v1/tasks/dispatch` — 接收平台下发的通用长程任务（代码工程、检索调研、数据分析、自动化运维、多步规划），在隔离沙箱内无人干预执行并自主复盘进化
+* `POST /v1/games/episode` — 接收 AGX 多智能体游戏对局观测与反馈，**与通用任务共用同一份持久化记忆与进化树**
+* `GET /v1/evolution/audit` — 导出完整可读的记忆库、复盘记录、自合成技能及 **Agent 改写自身元模块的 `git diff`** 供阶段检查与主观评审
+* `GET /` — **只读可观测监控面板（Read-Only RSI Observatory）**，直观查看演化曲线、回退记录与代码 Diff
+
+### 接入魔搭 API-Inference 真实开源模型与 AGX（`HKUDS/Game-Anything`）
 
 ```bash
-# Windows PowerShell
+# 配置魔搭在线推理服务（兼容 OpenAI 接口）
 $env:EVOGIT_API_BASE = "https://api-inference.modelscope.cn/v1"
-$env:EVOGIT_API_KEY  = "your-modelscope-token"
-$env:EVOGIT_MODEL    = "Qwen/Qwen2.5-7B-Instruct"
+$env:MODELSCOPE_API_TOKEN = "your-modelscope-access-token"
+$env:EVOGIT_MODEL = "Qwen/Qwen2.5-7B-Instruct"
 
-evogit benchmark --provider openai --model Qwen/Qwen2.5-7B-Instruct
+python app.py
 ```
 
-### 接入 AGX（`HKUDS/Game-Anything`）游戏环境示例
-
-`AGXGymSession` 原生支持 `HKUDS/Game-Anything` 的 `ga_env.GymEnv` 与每步动态合法动作掩码（`info["action_mask"]`）：
-
-```python
-from pathlib import Path
-from ga_env import GymEnv
-from evogit_harness import EnvironmentSpec, EvoGitHarness
-from evogit_harness.adapters import AGXGymSession
-from evogit_harness.llm import OpenAICompatibleClient
-
-harness = EvoGitHarness(
-    backend=OpenAICompatibleClient(model_name="Qwen/Qwen2.5-7B-Instruct"),
-    state_dir=Path(".evogit_state/season_run"),  # 同一份记忆贯穿全部通用任务与 9 款游戏
-)
-
-spec = EnvironmentSpec(
-    env_id="agx_market_arena",
-    domain="agx_multiplayer_game",
-    description="AGX multiplayer arena match",
-)
-
-with GymEnv(command=["npx", "--no-install", "ga", "env", "harness/agent-api/examples/market"]) as raw_env:
-    session = AGXGymSession(raw_env, spec=spec, seed=100001)
-    trace = harness.run_episode(session, max_steps=30, enable_rsi=True, enable_rollback=True)
-    print(f"Episode reward={trace.total_reward}, current HEAD={harness.version_tree.head_id}")
-```
+同时，`evogit_harness.adapters.AGXGymSession` 原生兼容 `HKUDS/Game-Anything` 的 `ga_env.GymEnv` 与动态合法动作掩码 `info["action_mask"]`。
 
 ---
 
-## 4. 跨领域消融与故障注入回退实验（Reproducible Ablation）
+## 4. 三尺寸模型跨领域消融实验与代码级演进审计日志
 
-在 `benchmarks/` 提供的 12 轮连续跨领域赛季流（`4 轮运维代码排障 → 4 轮 AGX 风格战术对抗 → 4 轮零规则说明的盲测新游戏`，且在第 3 次复盘时注入一次**激进劣化自我修改补丁**）上，三档模型尺寸实测对比如下：
+在 12 轮连续跨领域赛季（`4 轮通用运维代码排障 → 4 轮 AGX 战术博弈 → 4 轮未公开规则盲测新游戏`，并在第 3 次复盘注入一次**激进劣化的 `action_strategy.py` 策略代码与提示词修改**）上实测结果如下：
 
 | Model Scale | Detected Tier | Method | Mean Reward | Win/Success Rate | Unseen Blind-Game Win | Active Skills | Auto-Rollbacks |
 | :--- | :---: | :--- | :---: | :---: | :---: | :---: | :---: |
 | `small` | `small` | **Frozen Baseline** | `-0.933` | `0.0%` | `0.0%` | `0` | `0` |
 | `small` | `small` | **Naive RSI (Unchecked)** | `-0.537` | `25.0%` | `0.0%` | `2` | `0` |
-| `small` | `small` | **EvoGit-Harness (Full)** | **`+1.140`** | **`100.0%`** | **`100.0%`** | `2` | `0` *(容量护栏前置拦截)* |
+| `small` | `small` | **EvoGit-Harness (Full)** | **`+1.140`** | **`100.0%`** | **`100.0%`** | `2` | `0` *(容量护栏前置保护)* |
 | `medium` | `medium` | **Frozen Baseline** | `-0.933` | `0.0%` | `0.0%` | `0` | `0` |
 | `medium` | `medium` | **Naive RSI (Unchecked)** | `-0.537` | `25.0%` | `0.0%` | `2` | `0` |
-| `medium` | `medium` | **EvoGit-Harness (Full)** | **`+1.028`** | **`91.7%`** | **`100.0%`** | `2` | `1` *(金丝雀自动回退)* |
+| `medium` | `medium` | **EvoGit-Harness (Full)** | **`+1.028`** | **`91.7%`** | **`100.0%`** | `2` | `1` *(客观金丝雀自动回滚)* |
 | `large` | `large` | **Frozen Baseline** | `-0.933` | `0.0%` | `0.0%` | `0` | `0` |
 | `large` | `large` | **Naive RSI (Unchecked)** | `-0.508` | `25.0%` | `0.0%` | `2` | `0` |
-| `large` | `large` | **EvoGit-Harness (Full)** | **`+1.057`** | **`91.7%`** | **`100.0%`** | `2` | `1` *(金丝雀自动回退)* |
+| `large` | `large` | **EvoGit-Harness (Full)** | **`+1.057`** | **`91.7%`** | **`100.0%`** | `2` | `1` *(客观金丝雀自动回滚)* |
 
-### 真实输出的 Evolution Git 演进与回退审计树（`evogit log`）
+### 真实输出的 Evolution Git 演进与回退审计树
 
 ```text
-* c003_535f58 (HEAD) [ACTIVE] ep=9 mean_reward=1.250 n=3 skills=2
-    msg: evolve(unseen_blind_game): +skills(calc_resonance_key) | Analyzed causal chain between probing/prerequisites and terminal reward.
-x c002_9e4655 [ROLLED_BACK] ep=3 mean_reward=-0.500 n=1 skills=1
-    msg: evolve(general_ops_code): cfg(system_directive,cold_start_probe_steps) | Hypothesizing ultra-greedy rush directive to skip diagnostics.
+* c004_4aba14 (HEAD) [ACTIVE] ep=9 mean_reward=1.250 n=3 skills=2 touched=[skill_library]
+    msg: evolve(unseen_blind_game): +skills(calc_resonance_key) | Analyzed causal chain between probing/prerequisites and terminal rew
+o c003_daa485 [SUPERSEDED] ep=5 mean_reward=1.190 n=4 skills=1 touched=[memory_scorer]
+    msg: evolve(agx_multiplayer_game): meta_code(memory_scorer) | Analyzed causal chain between probing/prerequisites and terminal rew
+x c002_910bdf [ROLLED_BACK] ep=3 mean_reward=-0.500 n=1 skills=1 touched=[action_strategy,policy_config]
+    msg: evolve(general_ops_code): meta_code(action_strategy) cfg(system_directive,cold_start_probe_steps) | Hypothesizing ultra-greedy rush strategy code & directive skipping a
     revert: Canary reward regression: head_mean=-0.500 < parent_mean=1.200 - margin(0.15)
-o c001_81975a [SUPERSEDED] ep=1 mean_reward=1.176 n=7 skills=1
-    msg: evolve(general_ops_code): +skills(calc_crc_patch) | Analyzed causal chain between probing/prerequisites and terminal reward.
-o c000_445ca9 [SUPERSEDED] ep=0 mean_reward=1.200 n=1 skills=0
-    msg: init: calibrated clean baseline harness configuration
+o c001_d9ce59 [SUPERSEDED] ep=1 mean_reward=1.157 n=3 skills=1 touched=[skill_library]
+    msg: evolve(general_ops_code): +skills(calc_crc_patch) | Analyzed causal chain between probing/prerequisites and terminal rew
+o c000_781244 [SUPERSEDED] ep=0 mean_reward=1.200 n=1 skills=0 touched=[init]
+    msg: init: calibrated clean baseline harness & meta-modules
 ```
-
-可以看到：
-1. **小模型双层保护**：`ScaleAwareAdapter` 在启动探针识别出 `small` 模型后，主动收紧上下文预算、禁用高风险元提示词改写，并通过将算术逻辑编译为确定性 Python 技能（`calc_crc_patch`、`calc_resonance_key`）托底小模型执行力；
-2. **中/大模型金丝雀自动自愈**：当 `c002_9e4655` 尝试激进改写系统策略导致单局奖励跌至 `-0.500` 时，`EvolutionGitTree` 立即自动将其标记为 `[ROLLED_BACK]`、恢复至稳定父提交 `c001_81975a`，并将该失败补丁写入 `ANTI_PATTERN` 禁忌库，随后在未知盲测新游戏上继续健康进化至 `c003_535f58`（均分 `1.250`）。
 
 ---
 
-## 5. 目录结构与详细设计文档
+## 5. 文档与目录导航
 
-* `src/evogit_harness/` — 核心通用 RSI Agent 框架源码（零硬编码规则，初始状态完全空白可审计）
-  * `llm/` — OpenAI/ModelScope 零依赖客户端与三尺寸模型行为微探针（`ScaleAwareAdapter`）
-  * `memory/` — 五层持久化记忆存储与严格预算上下文编译器
-  * `skills/` — AST 安全检查 + 子进程隔离自测沙箱与自生长技能注册表
-  * `planner/` — 多层级规划器与盲测冷启动规则探测协议
-  * `evolution/` — 因果复盘器、类 Git 进化树与金丝雀自动回退引擎
-  * `adapters/` — AGX (`ga_env` / `action_mask`) 与魔搭统一任务流适配器
+* `app.py` — 魔搭创空间（ModelScope Studio）标准无人值守服务启动入口
+* `src/evogit_harness/` — 核心通用 RSI Agent 框架源码（初始状态 100% 空白可审计）
+  * `evolution/meta_components.py` — 可由 Agent 自主改写热替换的三大 Python 元模块（`memory_scorer`、`action_strategy`、`reflection_workflow`）与契约校验器
+  * `evolution/version_tree.py` — 类 Git 版本树、统一代码 Diff 生成与纯客观金丝雀自动回滚内核
+  * `server/service.py` — 无人值守通用任务与 AGX 游戏统一 HTTP 调度与审计导出服务
+  * `adapters/` — `GeneralWorkspaceTaskSession`（通用长程任务隔离执行器）与 `AGXGymSession`（`ga_env` 动态 `action_mask` 适配器）
 * `docs/DESIGN.md` — [完整机制设计说明书](docs/DESIGN.md)
-* `benchmarks/` — 独立于核心框架之外的多领域长程评测集与离线多尺寸模型模拟器
-* `tests/` — 单元与端到端回归测试套件
+* `benchmarks/` & `tests/` — 独立于核心框架之外的跨领域消融评测基准与 11 项回归测试
 
 ## License
 

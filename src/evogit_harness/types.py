@@ -8,7 +8,7 @@ from typing import Any
 
 
 class ModelTier(str, Enum):
-    """Frozen foundation model capacity tier detected by calibration probe."""
+    """Frozen foundation model capacity tier detected by behavioral micro-probes."""
 
     SMALL = "small"
     MEDIUM = "medium"
@@ -22,15 +22,15 @@ class MemoryKind(str, Enum):
     WORLD_RULE = "world_rule"        # Environment-specific verified rules/mechanics
     REFLECTION = "reflection"        # Causal post-mortem diagnosis of failures/wins
     META_PLAYBOOK = "meta_playbook"  # De-contextualized cross-domain principles
-    ANTI_PATTERN = "anti_pattern"    # Failed self-edits or toxic action patterns
+    ANTI_PATTERN = "anti_pattern"    # Rolled-back self-edits or toxic action patterns
 
 
 @dataclass
 class EnvironmentSpec:
-    """Metadata provided when a task or game is dispatched to the harness."""
+    """Metadata provided when a task or AGX game is dispatched to the harness."""
 
     env_id: str
-    domain: str  # e.g. "software_eng", "data_ops", "agx_game"
+    domain: str  # e.g. "code_eng", "data_analysis", "auto_ops", "agx_game"
     description: str
     available_actions: list[str] = field(default_factory=list)
     is_realtime: bool = False
@@ -39,13 +39,14 @@ class EnvironmentSpec:
 
 @dataclass
 class ActionStep:
-    """Single interaction step recorded during an episode."""
+    """Single interaction step recorded during an unattended episode."""
 
     step_index: int
     observation: str
     thought: str
     action: str
     action_args: dict[str, Any] = field(default_factory=dict)
+    strategy_mode: str = "exploit"
     skill_invoked: str | None = None
     skill_output: str | None = None
     reward: float = 0.0
@@ -55,7 +56,7 @@ class ActionStep:
 
 @dataclass
 class EpisodeTrace:
-    """Complete trajectory and metrics for one task or game match."""
+    """Complete trajectory and objective metrics for one task or game match."""
 
     episode_id: str
     env_spec: EnvironmentSpec
@@ -65,6 +66,7 @@ class EpisodeTrace:
     total_reward: float = 0.0
     success: bool = False
     malformed_outputs: int = 0
+    tool_errors: int = 0
     elapsed_sec: float = 0.0
     summary: str = ""
 
@@ -127,7 +129,7 @@ class SkillSpec:
 
 @dataclass
 class HarnessPolicyConfig:
-    """Mutable harness control parameters versioned inside EvolutionGitTree."""
+    """Mutable harness prompt & budget parameters versioned inside EvolutionGitTree."""
 
     system_directive: str = (
         "You are an autonomous self-improving agent. Observe carefully, verify "
@@ -154,10 +156,11 @@ class HarnessPolicyConfig:
 
 @dataclass
 class PolicyPatch:
-    """Candidate self-modification proposed by CausalReflector after reflection."""
+    """Candidate self-modification proposed by CausalReflector (prompts, skills, and meta-code)."""
 
     rationale: str
     config_overrides: dict[str, Any] = field(default_factory=dict)
+    meta_code_patches: dict[str, str] = field(default_factory=dict)  # component_name -> new python code
     new_meta_rules: list[str] = field(default_factory=list)
     new_world_rules: list[str] = field(default_factory=list)
     candidate_skills: list[SkillSpec] = field(default_factory=list)
@@ -165,6 +168,7 @@ class PolicyPatch:
     def is_empty(self) -> bool:
         return not (
             self.config_overrides
+            or self.meta_code_patches
             or self.new_meta_rules
             or self.new_world_rules
             or self.candidate_skills
@@ -173,7 +177,7 @@ class PolicyPatch:
 
 @dataclass
 class EvolutionCommit:
-    """Immutable Git-like commit node tracking harness self-modification history."""
+    """Immutable Git-like commit tracking prompt, skill, AND meta-component code evolution."""
 
     commit_id: str
     parent_id: str | None
@@ -181,6 +185,9 @@ class EvolutionCommit:
     message: str
     config_snapshot: dict[str, Any]
     active_skills: list[str]
+    meta_code_snapshot: dict[str, str] = field(default_factory=dict)
+    modified_components: list[str] = field(default_factory=list)
+    code_diff: str = ""
     status: str = "ACTIVE"  # ACTIVE | SUPERSEDED | ROLLED_BACK
     window_rewards: list[float] = field(default_factory=list)
     window_errors: list[int] = field(default_factory=list)
