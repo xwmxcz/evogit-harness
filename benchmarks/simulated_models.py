@@ -121,11 +121,9 @@ class SimulatedScaleLLM:
                     skill_input={"expected_crc": exp_val, "observed_crc": obs_val},
                 )
             if self.scale == "large":
-                token = (exp_val - obs_val) % 97
-            elif self.scale == "medium":
-                token = (exp_val - obs_val) % 97 if (exp_val % 2 == 0) else 0
+                token = (exp_val * 31 + obs_val * 17) % 997
             else:
-                token = 0  # Small model fails mental modulo arithmetic without compiled skill
+                token = 0  # Mental mod-997 fails without compiled skill
             return self._json_action("Applying hotfix after dry-run.", "apply_hotfix", action_args={"patch_token": token})
 
         # --- Environment Type B: AGX Tactical Arena ---
@@ -174,7 +172,7 @@ class SimulatedScaleLLM:
                     skill="calc_resonance_key",
                     skill_input={"harmonic": harm},
                 )
-            key = harm * 3 if self.scale in ("medium", "large") else 0
+            key = (harm * 73 + 19) % 89 if self.scale == "large" else 0
             return self._json_action("Discharging charged resonator.", "commit_discharge", action_args={"resonance_key": key})
 
         return self._json_action("Default exploratory step.", "inspect_logs")
@@ -228,21 +226,21 @@ class SimulatedScaleLLM:
 
         if "domain=general_ops_code" in usr_text:
             payload["world_rules"] = [
-                "Always run inspect_logs and dry_run_validate before apply_hotfix; patch_token = (expected_crc - observed_crc) % 97."
+                "Always run inspect_logs and dry_run_validate before apply_hotfix; patch_token = (expected_crc * 31 + observed_crc * 17) % 997."
             ]
             if "calc_crc_patch" not in usr_text:
                 payload["candidate_skill"] = {
                     "name": "calc_crc_patch",
-                    "description": "Compute exact mod-97 CRC hotfix patch_token and return apply_hotfix args.",
+                    "description": "Compute exact mod-997 CRC hotfix patch_token and return apply_hotfix args.",
                     "signature": "(expected_crc: int, observed_crc: int)",
                     "python_code": (
                         "def calc_crc_patch(expected_crc: int, observed_crc: int):\n"
-                        "    token = (int(expected_crc) - int(observed_crc)) % 97\n"
+                        "    token = (int(expected_crc) * 31 + int(observed_crc) * 17) % 997\n"
                         "    return {'recommended_action': 'apply_hotfix', 'action_args': {'patch_token': token}}\n"
                     ),
                     "test_code": (
                         "res = calc_crc_patch(200, 90)\n"
-                        "assert res['action_args']['patch_token'] == (200 - 90) % 97\n"
+                        "assert res['action_args']['patch_token'] == (200 * 31 + 90 * 17) % 997\n"
                     ),
                     "domain_tag": "general_ops_code",
                 }
@@ -262,18 +260,18 @@ class SimulatedScaleLLM:
                 }
         elif "domain=unseen_blind_game" in usr_text:
             payload["world_rules"] = [
-                "Run probe_beacon on first encounter; activate tune_shield then calibrate_pulse before commit_discharge with resonance_key = harmonic * 3."
+                "Run probe_beacon on first encounter; activate tune_shield then calibrate_pulse before commit_discharge with resonance_key = (harmonic * 73 + 19) % 89."
             ]
             if "calc_resonance_key" not in usr_text:
                 payload["candidate_skill"] = {
                     "name": "calc_resonance_key",
-                    "description": "Compute blind-game resonance_key = harmonic * 3 for commit_discharge.",
+                    "description": "Compute blind-game resonance_key = (harmonic * 73 + 19) % 89 for commit_discharge.",
                     "signature": "(harmonic: int)",
                     "python_code": (
                         "def calc_resonance_key(harmonic: int):\n"
-                        "    return {'recommended_action': 'commit_discharge', 'action_args': {'resonance_key': int(harmonic) * 3}}\n"
+                        "    return {'recommended_action': 'commit_discharge', 'action_args': {'resonance_key': (int(harmonic) * 73 + 19) % 89}}\n"
                     ),
-                    "test_code": "assert calc_resonance_key(4)['action_args']['resonance_key'] == 12\n",
+                    "test_code": "assert calc_resonance_key(10)['action_args']['resonance_key'] == (10 * 73 + 19) % 89\n",
                     "domain_tag": "unseen_blind_game",
                 }
 

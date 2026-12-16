@@ -36,6 +36,7 @@ class EvolutionGitTree:
         self._commits: dict[str, EvolutionCommit] = {}
         self._order: list[str] = []
         self._blacklisted_hashes: set[str] = set()
+        self._domain_rewards: dict[str, list[float]] = {}
         self.head_id: str = ""
 
         if self.storage_path and self.storage_path.exists():
@@ -162,14 +163,23 @@ class EvolutionGitTree:
         reward: float,
         malformed_outputs: int,
         *,
+        domain: str = "*",
+        episode_success: bool | None = None,
         enable_rollback: bool = True,
     ) -> tuple[bool, EvolutionCommit | None, str]:
-        """Record objective episode metrics on HEAD and automatically revert if Canary fails."""
+        """Record objective episode metrics on HEAD and automatically revert if Canary fails.
+
+        Uses domain-aware baseline comparison so transitioning from a high-ceiling task
+        domain (+1.25) to a lower-ceiling game domain (+1.03) never causes false rollbacks.
+        """
         head = self.head
+        prior_domain_hist = list(self._domain_rewards.get(domain, []))
         head.window_rewards.append(round(reward, 4))
         head.window_errors.append(int(malformed_outputs))
 
         if not enable_rollback or head.parent_id is None:
+            if episode_success is not False:
+                self._domain_rewards.setdefault(domain, []).append(round(reward, 4))
             self.save()
             return False, None, ""
 
@@ -187,18 +197,34 @@ class EvolutionGitTree:
                 f"Canary structural fault: errors={malformed_outputs} "
                 f"(parent_baseline={parent_err_baseline:.2f})"
             )
-        # Trigger 2: Objective sliding-window reward degradation vs parent baseline
-        elif (
-            len(head.window_rewards) >= self.canary_window
-            and len(parent.window_rewards) >= 1
-            and head.mean_reward < parent.mean_reward - self.degradation_margin
-        ):
-            rollback_reason = (
-                f"Canary reward regression: head_mean={head.mean_reward:.3f} < "
-                f"parent_mean={parent.mean_reward:.3f} - margin({self.degradation_margin:.2f})"
-            )
+        # Trigger 2: Domain-aware objective reward regression
+        elif len(head.window_rewards) >= self.canary_window and len(parent.window_rewards) >= 1:
+            if prior_domain_hist:
+                domain_baseline = sum(prior_domain_hist) / len(prior_domain_hist)
+                if reward < domain_baseline - self.degradation_margin and not episode_success:
+                    rollback_reason = (
+                        f"Canary domain regression ({domain}): reward={reward:.3f} < "
+                        f"domain_baseline={domain_baseline:.3f} - margin({self.degradation_margin:.2f})"
+                    )
+                elif head.mean_reward < domain_baseline - self.degradation_margin and episode_success is None:
+                    rollback_reason = (
+                        f"Canary reward regression: head_mean={head.mean_reward:.3f} < "
+                        f"parent_mean={domain_baseline:.3f} - margin({self.degradation_margin:.2f})"
+                    )
+            elif episode_success is False and reward < 0.0 and parent.mean_reward > 0.2:
+                rollback_reason = (
+                    f"Canary cross-domain failure: reward={reward:.3f} (success=False) "
+                    f"vs healthy parent_mean={parent.mean_reward:.3f}"
+                )
+            elif episode_success is None and head.mean_reward < parent.mean_reward - self.degradation_margin:
+                rollback_reason = (
+                    f"Canary reward regression: head_mean={head.mean_reward:.3f} < "
+                    f"parent_mean={parent.mean_reward:.3f} - margin({self.degradation_margin:.2f})"
+                )
 
         if not rollback_reason:
+            if episode_success is not False:
+                self._domain_rewards.setdefault(domain, []).append(round(reward, 4))
             self.save()
             return False, None, ""
 

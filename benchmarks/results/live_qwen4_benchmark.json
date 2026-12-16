@@ -1,0 +1,28 @@
+[
+  {
+    "method": "Frozen Baseline (Live)",
+    "scale": "Qwen/Qwen4-35B-A3B",
+    "detected_tier": "large",
+    "early_reward": 1.3,
+    "late_reward": 0.75,
+    "mean_reward": 1.065,
+    "success_rate": 1.0,
+    "blind_game_success_rate": 1.0,
+    "skills_learned": 0,
+    "rollbacks_triggered": 0,
+    "git_log": "* c000_6c615b (HEAD) [ACTIVE] ep=0 mean_reward=1.065 n=6 skills=0 touched=[init]\n    msg: init: calibrated clean baseline harness & meta-modules"
+  },
+  {
+    "method": "EvoGit-Harness (Full RSI Live)",
+    "scale": "Qwen/Qwen4-35B-A3B",
+    "detected_tier": "large",
+    "early_reward": 0.45,
+    "late_reward": 0.825,
+    "mean_reward": 0.852,
+    "success_rate": 0.833,
+    "blind_game_success_rate": 1.0,
+    "skills_learned": 3,
+    "rollbacks_triggered": 0,
+    "git_log": "* c003_c74cb9 (HEAD) [ACTIVE] ep=6 mean_reward=0.000 n=0 skills=3 touched=[policy_config,skill_library]\n    msg: evolve(unseen_blind_game): +skills(compute_discharge_readiness) cfg(exploration_rate,cold_start_probe_steps) | Success was driven by the probe-first strategy: Step 0's probe_beaco\no c002_894db9 [SUPERSEDED] ep=4 mean_reward=0.825 n=2 skills=2 touched=[skill_library]\n    msg: evolve(agx_multiplayer_game): +skills(compute_strike_readiness) | Success was driven by the probe-first strategy that discovered the O\no c001_7131d6 [SUPERSEDED] ep=2 mean_reward=1.280 n=2 skills=1 touched=[skill_library]\n    msg: evolve(general_ops_code): +skills(compute_patch_token) | Success was driven by correctly identifying the CRC checksum drift f\no c000_6c615b [SUPERSEDED] ep=0 mean_reward=0.450 n=2 skills=0 touched=[init]\n    msg: init: calibrated clean baseline harness & meta-modules"
+  }
+]

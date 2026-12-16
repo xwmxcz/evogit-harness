@@ -6,8 +6,13 @@
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-blue.svg)](pyproject.toml)
-[![ModelScope Studio Ready](https://img.shields.io/badge/ModelScope-Studio%20%2F%20Agent%20Hosted-624aff.svg)](https://modelscope.cn)
+[![Open in ModelScope Studio](https://img.shields.io/badge/Open%20in%20ModelScope-Studio%20%28ChenWen0917%2Fevogit--harness%29-624aff.svg)](https://modelscope.cn/studios/ChenWen0917/evogit-harness)
+[![GitHub Repo](https://img.shields.io/badge/GitHub-xwmxcz%2Fevogit--harness-181717.svg)](https://github.com/xwmxcz/evogit-harness)
 [![Zero Runtime Deps](https://img.shields.io/badge/Dependencies-Zero%20Mandatory-brightgreen.svg)](pyproject.toml)
+
+> **双向开源直达（GitHub ↔ ModelScope Hub）**：
+> - **魔搭创空间（ModelScope Studio 在线托管与只读监控台）**：https://modelscope.cn/studios/ChenWen0917/evogit-harness
+> - **GitHub 开源仓库**：https://github.com/xwmxcz/evogit-harness
 
 ![EvoGit-Harness Trajectory & Canary Auto-Rollback](assets/ablation_overview.svg)
 
@@ -97,12 +102,19 @@ python app.py
 # 配置魔搭在线推理服务（兼容 OpenAI 接口）
 $env:EVOGIT_API_BASE = "https://api-inference.modelscope.cn/v1"
 $env:MODELSCOPE_API_TOKEN = "your-modelscope-access-token"
-$env:EVOGIT_MODEL = "Qwen/Qwen2.5-7B-Instruct"
+$env:EVOGIT_MODEL = "Qwen/Qwen4-35B-A3B"
 
 python app.py
 ```
 
 同时，`evogit_harness.adapters.AGXGymSession` 原生兼容 `HKUDS/Game-Anything` 的 `ga_env.GymEnv` 与动态合法动作掩码 `info["action_mask"]`。
+
+### 真实魔搭 API-Inference 开源大模型（`Qwen/Qwen4-35B-A3B`）在线实测验证
+
+除离线三尺寸模拟器外，本框架已在魔搭官方 `https://api-inference.modelscope.cn/v1` 上使用真实冻结开源模型 **`Qwen/Qwen4-35B-A3B`** 完成端到端跨领域无人值守实测（结果详见 [`benchmarks/results/live_qwen4_benchmark.json`](benchmarks/results/live_qwen4_benchmark.json)）：
+* **真实探针标定**：`ScaleAwareAdapter` 自动将 `Qwen/Qwen4-35B-A3B` 标定为 `large` 档位；
+* **自主合成通过单元测试的 Python 技能**：在零人工提示下，模型自主编写并通过 AST + 子进程沙箱断言验证注册了 `compute_patch_token`、`compute_strike_readiness`、`compute_discharge_readiness` 3 个可复用技能；
+* **同类任务后段相对前段显著提升**：在需要精确 `mod 997` 校验码计算的运维排障流中，框架从初始未编译技能时的 `0.450`（`c000`）跃升至编译并调用 `compute_patch_token` 后的 **`+1.280`**（`c001`，超越无 RSI 冻结基线的 `+1.065`），并在**未公开规则盲测新游戏**中取得 **`100.0%` 胜率**。
 
 ---
 

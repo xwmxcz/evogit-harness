@@ -87,7 +87,7 @@ def build_live_season_payload(
     f_cfg.cold_start_probe_steps = 0
     frozen_harness.version_tree.head.config_snapshot = f_cfg.to_dict()
     frozen_rewards = [
-        frozen_harness.run_episode(env, max_steps=5, enable_rsi=False, enable_rollback=False).total_reward
+        frozen_harness.run_episode(env, max_steps=6, enable_rsi=False, enable_rollback=False).total_reward
         for env in _build_curriculum(ep_limit)
     ]
 
@@ -116,7 +116,7 @@ def build_live_season_payload(
     for idx, env in enumerate(_build_curriculum(ep_limit)):
         tr = harness.run_episode(
             env,
-            max_steps=5 if is_live else 6,
+            max_steps=6,
             enable_rsi=True,
             enable_rollback=enable_rollback,
         )

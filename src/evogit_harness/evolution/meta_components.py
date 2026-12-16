@@ -50,8 +50,8 @@ DEFAULT_ACTION_STRATEGY_CODE = """def select_strategy_mode(
             if any(k in str(act).lower() for k in safe_kw):
                 recommended_probe = act
                 break
-        if recommended_probe is None:
-            recommended_probe = untried[0]
+    if is_probe and recommended_probe is None:
+        is_probe = False
     mode = "probe" if is_probe else ("recover" if recent_errors > 0 else "exploit")
     return {
         "mode": mode,

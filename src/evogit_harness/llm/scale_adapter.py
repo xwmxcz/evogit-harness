@@ -55,17 +55,17 @@ class ScaleAwareAdapter:
         except Exception:
             schema_score = 0.0
 
-        # Probe 2: Multi-step state tracking & counterfactual deduction
+        # Probe 2: Multi-step state tracking & counterfactual deduction (with brief trace field)
         probe_2 = [
             {
                 "role": "system",
-                "content": "Return ONLY JSON: {\"final_x\": <int>, \"invariant_holds\": <bool>}.",
+                "content": 'Return ONLY JSON: {"trace": "<brief calc>", "final_x": <int>, "invariant_holds": <bool>}.',
             },
             {
                 "role": "user",
                 "content": (
                     "Start x=3. Step A: x = x * 4 - 2. Step B: if x > 8 then x = x // 2 else x = x + 5. "
-                    "Step C: x = x + 3. Check if final_x is prime as invariant_holds."
+                    "Step C: x = x + 3. Set invariant_holds=true if final_x is prime else false."
                 ),
             },
         ]
@@ -110,7 +110,7 @@ class ScaleAwareAdapter:
                 ),
                 context_token_budget=1600,
                 exploration_rate=0.15,
-                cold_start_probe_steps=2,
+                cold_start_probe_steps=1,
                 max_memory_items=4,
                 prefer_compiled_skills=True,
                 reflection_depth=1,
@@ -123,7 +123,7 @@ class ScaleAwareAdapter:
                 ),
                 context_token_budget=3200,
                 exploration_rate=0.20,
-                cold_start_probe_steps=2,
+                cold_start_probe_steps=1,
                 max_memory_items=6,
                 prefer_compiled_skills=True,
                 reflection_depth=2,
@@ -131,12 +131,12 @@ class ScaleAwareAdapter:
         return HarnessPolicyConfig(
             system_directive=(
                 "Formulate explicit hypotheses in unfamiliar tasks, synthesize reusable "
-                "Python skills to offload repetitive logic, transfer abstract principles "
+                "Python skills to offload exact calculations, transfer abstract principles "
                 "across domains, and output structured JSON decisions."
             ),
             context_token_budget=5600,
             exploration_rate=0.22,
-            cold_start_probe_steps=3,
+            cold_start_probe_steps=1,
             max_memory_items=9,
             prefer_compiled_skills=True,
             reflection_depth=3,

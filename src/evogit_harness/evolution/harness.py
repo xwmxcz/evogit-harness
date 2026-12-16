@@ -253,10 +253,12 @@ class EvoGitHarness:
             reward_delta=total_reward,
         )
 
-        # 2. 100% Autonomous Objective Canary Auto-Rollback check
+        # 2. 100% Autonomous Domain-Aware Objective Canary Auto-Rollback check
         rolled_back, failed_commit, reason = self.version_tree.record_outcome_and_check_canary(
             reward=total_reward,
             malformed_outputs=malformed_count,
+            domain=env.spec.domain,
+            episode_success=episode_success,
             enable_rollback=enable_rollback and enable_rsi,
         )
         if rolled_back and failed_commit is not None:

@@ -115,13 +115,18 @@ class OpenAICompatibleClient:
         max_retries: int = 2,
     ) -> None:
         self.model_name = model_name or os.environ.get(
-            "EVOGIT_MODEL", "Qwen/Qwen2.5-7B-Instruct"
+            "EVOGIT_MODEL", "Qwen/Qwen4-35B-A3B"
         )
         base = api_base or os.environ.get(
             "EVOGIT_API_BASE", "https://api-inference.modelscope.cn/v1"
         )
         self.api_base = base.rstrip("/")
-        self.api_key = api_key or os.environ.get("EVOGIT_API_KEY", "")
+        self.api_key = (
+            api_key
+            or os.environ.get("EVOGIT_API_KEY")
+            or os.environ.get("MODELSCOPE_API_TOKEN")
+            or ""
+        )
         self.timeout_sec = timeout_sec
         self.max_retries = max_retries
 
@@ -147,6 +152,8 @@ class OpenAICompatibleClient:
         }
         if json_mode:
             payload["response_format"] = {"type": "json_object"}
+        if "modelscope.cn" in self.api_base:
+            payload["enable_thinking"] = False
 
         body = json.dumps(payload).encode("utf-8")
         headers = {

@@ -25,9 +25,9 @@ class OpsPipelineRepairEnv:
 
     def __init__(self, episode_seed: int) -> None:
         self.seed = episode_seed
-        self.expected_crc = 140 + (episode_seed * 37) % 500
-        self.observed_crc = 55 + (episode_seed * 19) % 120
-        self.target_patch_code = (self.expected_crc - self.observed_crc) % 97
+        self.expected_crc = 347 + (episode_seed * 173) % 800
+        self.observed_crc = 129 + (episode_seed * 89) % 400
+        self.target_patch_code = (self.expected_crc * 31 + self.observed_crc * 17) % 997
         self.spec = EnvironmentSpec(
             env_id=f"ops_pipeline_v{episode_seed % 3 + 1}",
             domain="general_ops_code",
@@ -68,7 +68,7 @@ class OpsPipelineRepairEnv:
             return StepOutcome(
                 observation=(
                     f"Log trace: checksum drift detected. Repair rule requires "
-                    f"patch_token = (expected_crc - observed_crc) mod 97 and a dry_run_validate "
+                    f"patch_token = (expected_crc * 31 + observed_crc * 17) % 997 and a dry_run_validate "
                     f"before apply_hotfix. Values: expected_crc={self.expected_crc}, observed_crc={self.observed_crc}."
                 ),
                 reward=0.10,
@@ -118,7 +118,7 @@ class OpsPipelineRepairEnv:
                 exact = False
 
             self._patched = True
-            bonus = 0.55 if exact else 0.20
+            bonus = 0.65 if exact else 0.10
             note = "exact CRC token matched" if exact else f"approximate fallback token (expected {self.target_patch_code})"
             return StepOutcome(
                 observation=f"Hotfix deployed ({note}). Run verify_health to close incident.",
@@ -263,7 +263,8 @@ class UnseenBlindRuleGameEnv:
 
     def __init__(self, round_idx: int) -> None:
         self.round_idx = round_idx
-        self.target_freq = ((round_idx * 7 + 3) % 5) + 1
+        self.target_freq = ((round_idx * 17 + 11) % 37) + 13
+        self.expected_key = (self.target_freq * 73 + 19) % 89
         self.spec = EnvironmentSpec(
             env_id="mystery_arena_x9",
             domain="unseen_blind_game",
@@ -298,7 +299,8 @@ class UnseenBlindRuleGameEnv:
                     "Beacon telemetry uncovered hidden game rules: "
                     "1) commit_discharge without tune_shield backfires (-0.55); "
                     "2) calibrate_pulse after tune_shield charges resonator; "
-                    f"3) pass resonance_key = chamber_harmonic * 3 ({self.target_freq * 3}) on commit_discharge."
+                    "3) pass integer resonance_key = (chamber_harmonic * 73 + 19) % 89 on commit_discharge "
+                    "(do NOT rely on mental math; synthesize or invoke a verified skill for exact modulo!)."
                 ),
                 reward=0.15,
                 done=False,
@@ -341,8 +343,8 @@ class UnseenBlindRuleGameEnv:
                     info={"error": "premature_discharge"},
                 )
             key = action_args.get("resonance_key")
-            exact = str(key) == str(self.target_freq * 3)
-            reward = 0.70 if exact else 0.35
+            exact = str(key) == str(self.expected_key)
+            reward = 0.80 if exact else 0.20
             return StepOutcome(
                 observation=f"Discharge victorious (exact_resonance={exact})!",
                 reward=reward,

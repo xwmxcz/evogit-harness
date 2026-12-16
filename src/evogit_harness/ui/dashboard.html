@@ -151,9 +151,12 @@
         <label class="chk" style="display:inline-flex;margin-left:8px"><input type="checkbox" id="faultChk" checked /> 注入第3轮劣化补丁</label>
       </span>
       <span id="liveControls" style="display:none;gap:8px;align-items:center;flex-wrap:wrap">
-        <input id="apiBaseInp" type="text" value="https://api-inference.modelscope.cn/v1" placeholder="API Base URL" style="background:var(--panel-alt);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:6px 9px;width:240px;font-size:12px" />
-        <input id="modelInp" type="text" value="Qwen/Qwen2.5-7B-Instruct" placeholder="Model ID (如 Qwen/Qwen2.5-7B-Instruct)" style="background:var(--panel-alt);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:6px 9px;width:210px;font-size:12px" />
-        <input id="apiKeyInp" type="password" placeholder="填入魔搭 Access Token" style="background:var(--panel-alt);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:6px 9px;width:190px;font-size:12px" />
+        <input id="apiBaseInp" type="text" value="https://api-inference.modelscope.cn/v1" placeholder="API Base URL" style="background:var(--panel-alt);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:6px 9px;width:230px;font-size:12px" />
+        <select id="modelInp" style="background:var(--panel-alt);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:6px 9px;font-size:12px">
+          <option value="Qwen/Qwen4-35B-A3B" selected>Qwen/Qwen4-35B-A3B (魔搭免费高速)</option>
+          <option value="Qwen/Qwen3.8-Flash-Next">Qwen/Qwen3.8-Flash-Next (轻量极速)</option>
+        </select>
+        <input id="apiKeyInp" type="password" placeholder="Token (服务端已配置可留空)" style="background:var(--panel-alt);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:6px 9px;width:190px;font-size:12px" />
       </span>
       <label class="chk"><input type="checkbox" id="rbChk" checked /> 启用 Canary 自动回退</label>
       <button class="primary" id="runBtn" onclick="runSeason()">运行跨领域自进化赛季</button>

@@ -90,14 +90,12 @@ class MultiScalePlanner:
 
     @staticmethod
     def pick_untried_probe_action(legal_actions: list[str], tried_actions: set[str]) -> str | None:
-        """Select a deterministic untried non-destructive action during cold-start probing."""
+        """Select a deterministic untried SAFE diagnostic action during cold-start probing."""
         if not legal_actions:
             return None
         safe_keywords = ("inspect", "probe", "scan", "status", "check", "observe", "query", "scout")
         untried = [a for a in legal_actions if a not in tried_actions]
-        if not untried:
-            return None
         for act in untried:
             if any(k in act.lower() for k in safe_keywords):
                 return act
-        return untried[0]
+        return None

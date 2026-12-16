@@ -18,7 +18,12 @@ from typing import Any
 from evogit_harness.evolution.harness import EvoGitHarness
 from evogit_harness.llm.client import LLMBackend, OpenAICompatibleClient
 
-from .environments import build_season_curriculum
+from .environments import (
+    AGXTacticalArenaEnv,
+    OpsPipelineRepairEnv,
+    UnseenBlindRuleGameEnv,
+    build_season_curriculum,
+)
 from .simulated_models import SimulatedScaleLLM
 
 
@@ -45,6 +50,7 @@ def _run_single_condition(
     enable_rsi: bool,
     enable_rollback: bool,
     enable_scale_guard: bool = True,
+    compact_live: bool = False,
 ) -> MethodSummary:
     harness = EvoGitHarness(backend=backend, state_dir=None, canary_window=1, degradation_margin=0.15)
     ok_clean, msg = harness.audit_clean_initial_state()
@@ -61,7 +67,17 @@ def _run_single_condition(
         cfg.reflection_depth = 2
     harness.version_tree.head.config_snapshot = cfg.to_dict()
 
-    curriculum = build_season_curriculum()
+    if compact_live:
+        curriculum = [
+            OpsPipelineRepairEnv(1),
+            OpsPipelineRepairEnv(2),
+            AGXTacticalArenaEnv(1),
+            AGXTacticalArenaEnv(2),
+            UnseenBlindRuleGameEnv(1),
+            UnseenBlindRuleGameEnv(2),
+        ]
+    else:
+        curriculum = build_season_curriculum()
     traces = []
     for env in curriculum:
         tr = harness.run_episode(
@@ -73,8 +89,9 @@ def _run_single_condition(
         traces.append(tr)
 
     rewards = [t.total_reward for t in traces]
-    early = sum(rewards[:4]) / 4.0
-    late = sum(rewards[-4:]) / 4.0
+    half = max(1, len(rewards) // 3)
+    early = sum(rewards[:half]) / half
+    late = sum(rewards[-half:]) / half
     mean_r = sum(rewards) / len(rewards)
     succ = sum(1 for t in traces if t.success) / len(traces)
     blind_traces = [t for t in traces if t.env_spec.domain == "unseen_blind_game"]
@@ -104,10 +121,10 @@ def run_ablation_suite(
     results: list[MethodSummary] = []
 
     if provider == "openai":
-        live_name = model_name or "Qwen/Qwen2.5-7B-Instruct"
+        live_name = model_name or "Qwen/Qwen4-35B-A3B"
         for label, rsi, rb in [
-            ("Frozen Baseline", False, False),
-            ("EvoGit-Harness (Full RSI)", True, True),
+            ("Frozen Baseline (Live)", False, False),
+            ("EvoGit-Harness (Full RSI Live)", True, True),
         ]:
             client = OpenAICompatibleClient(model_name=live_name)
             results.append(
@@ -117,6 +134,7 @@ def run_ablation_suite(
                     backend=client,
                     enable_rsi=rsi,
                     enable_rollback=rb,
+                    compact_live=True,
                 )
             )
     else:
