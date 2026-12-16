@@ -211,6 +211,16 @@ class EvoGitHarnessTests(unittest.TestCase):
                 # Canary Auto-Rollback catches & reverts bad self-modifications on MEDIUM/LARGE models
                 self.assertGreaterEqual(evogit.rollbacks_triggered, 1)
 
+    def test_ui_live_season_payload(self) -> None:
+        from evogit_harness.ui.server import build_live_season_payload
+
+        payload = build_live_season_payload(scale="large", inject_fault=True, enable_rollback=True)
+        self.assertEqual(payload["detected_tier"], "large")
+        self.assertEqual(len(payload["episodes"]), 12)
+        self.assertGreaterEqual(len(payload["commits"]), 3)
+        self.assertGreaterEqual(len(payload["skills"]), 2)
+        self.assertTrue(any(c["status"] == "ROLLED_BACK" for c in payload["commits"]))
+
 
 if __name__ == "__main__":
     unittest.main()

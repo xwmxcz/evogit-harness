@@ -1,0 +1,91 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 360" width="920" height="360">
+  <defs>
+    <linearGradient id="bgGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0d1428"/>
+      <stop offset="100%" stop-color="#131c36"/>
+    </linearGradient>
+  </defs>
+  <rect width="920" height="360" rx="14" fill="url(#bgGrad)" stroke="#273459" stroke-width="1.5"/>
+
+  <!-- Header -->
+  <text x="28" y="34" fill="#e6ecff" font-family="Segoe UI, Arial, sans-serif" font-size="17" font-weight="700">
+    EvoGit-Harness · 12-Episode Long-Horizon RSI Trajectory &amp; Canary Auto-Rollback
+  </text>
+  <text x="28" y="54" fill="#93a3cc" font-family="Segoe UI, Arial, sans-serif" font-size="12.5">
+    Continuous Single-Memory Season: Ops Pipeline (E1–E4) → AGX Multiplayer Arena (E5–E8) → Unseen Blind Game (E9–E12)
+  </text>
+
+  <!-- Legend -->
+  <circle cx="605" cy="36" r="5" fill="#2dd4bf"/>
+  <text x="616" y="40" fill="#e6ecff" font-family="Segoe UI, Arial, sans-serif" font-size="12">EvoGit-Harness (Full)</text>
+  <circle cx="745" cy="36" r="5" fill="#fbbf24"/>
+  <text x="756" y="40" fill="#e6ecff" font-family="Segoe UI, Arial, sans-serif" font-size="12">Naive RSI</text>
+  <circle cx="828" cy="36" r="5" fill="#64748b"/>
+  <text x="839" y="40" fill="#93a3cc" font-family="Segoe UI, Arial, sans-serif" font-size="12">Frozen</text>
+
+  <!-- Phase Bands -->
+  <rect x="64" y="72" width="260" height="196" fill="#4f8cff" fill-opacity="0.07" rx="4"/>
+  <rect x="328" y="72" width="268" height="196" fill="#2dd4bf" fill-opacity="0.06" rx="4"/>
+  <rect x="600" y="72" width="288" height="196" fill="#a78bfa" fill-opacity="0.09" rx="4"/>
+
+  <text x="194" y="90" fill="#93a3cc" font-family="Segoe UI, Arial, sans-serif" font-size="12" text-anchor="middle" font-weight="600">Phase 1: General Ops &amp; Code (E1–E4)</text>
+  <text x="462" y="90" fill="#93a3cc" font-family="Segoe UI, Arial, sans-serif" font-size="12" text-anchor="middle" font-weight="600">Phase 2: AGX Tactical Arena (E5–E8)</text>
+  <text x="744" y="90" fill="#c4b5fd" font-family="Segoe UI, Arial, sans-serif" font-size="12" text-anchor="middle" font-weight="600">Phase 3: Unseen Blind-Rule Game (E9–E12)</text>
+
+  <!-- Gridlines: y(1.25)=108, y(0.0)=178, y(-0.5)=206, y(-1.75)=258 -->
+  <line x1="64" y1="108" x2="888" y2="108" stroke="#273459" stroke-width="1" stroke-dasharray="3 4"/>
+  <line x1="64" y1="178" x2="888" y2="178" stroke="#3b4d80" stroke-width="1.2" stroke-dasharray="5 4"/>
+  <line x1="64" y1="206" x2="888" y2="206" stroke="#273459" stroke-width="1" stroke-dasharray="3 4"/>
+
+  <text x="56" y="112" fill="#93a3cc" font-family="Consolas, monospace" font-size="12" text-anchor="end">+1.25</text>
+  <text x="56" y="182" fill="#93a3cc" font-family="Consolas, monospace" font-size="12" text-anchor="end">0.00</text>
+  <text x="56" y="210" fill="#93a3cc" font-family="Consolas, monospace" font-size="12" text-anchor="end">-0.50</text>
+  <text x="56" y="260" fill="#93a3cc" font-family="Consolas, monospace" font-size="12" text-anchor="end">-1.75</text>
+
+  <!-- X-axis coordinates: E1=92, E2=162, E3=232, E4=302, E5=372, E6=442, E7=512, E8=582, E9=652, E10=722, E11=792, E12=862 -->
+  <!-- Frozen Baseline: -0.50 (E1-4: y=206), -1.75 (E5-8: y=258), -0.55 (E9-12: y=209) -->
+  <path d="M 92 206 L 162 206 L 232 206 L 302 206 L 372 258 L 442 258 L 512 258 L 582 258 L 652 209 L 722 209 L 792 209 L 862 209"
+        fill="none" stroke="#64748b" stroke-width="2" stroke-dasharray="5 4"/>
+
+  <!-- Naive RSI (No Rollback): +1.20 (E1-3: y=111) -> Fault Injected after E3 -> collapses on E4..E12 -->
+  <path d="M 92 111 L 162 111 L 232 111 L 302 206 L 372 258 L 442 258 L 512 258 L 582 258 L 652 209 L 722 209 L 792 209 L 862 209"
+        fill="none" stroke="#fbbf24" stroke-width="2.4"/>
+
+  <!-- EvoGit-Harness (Full): E1-3 +1.20 (y=111), E4 Canary detects fault (-0.50, y=206) & auto-reverts!, E5-8 +1.22 (y=110), E9-12 +1.25 (y=108) -->
+  <path d="M 92 111 L 162 111 L 232 111 L 302 206 L 372 112 L 442 107 L 512 112 L 582 107 L 652 108 L 722 108 L 792 108 L 862 108"
+        fill="none" stroke="#2dd4bf" stroke-width="3.2"/>
+
+  <!-- Key Milestone Annotations -->
+  <circle cx="162" cy="111" r="4.5" fill="#2dd4bf"/>
+  <text x="162" y="101" fill="#2dd4bf" font-family="Segoe UI, Arial, sans-serif" font-size="11.5" text-anchor="middle">+Skill: calc_crc_patch</text>
+
+  <circle cx="302" cy="206" r="6" fill="#fb7185" stroke="#fff" stroke-width="1.5"/>
+  <text x="302" y="232" fill="#fb7185" font-family="Segoe UI, Arial, sans-serif" font-size="11.5" font-weight="700" text-anchor="middle">⚡ Canary Auto-Rollback!</text>
+  <text x="302" y="247" fill="#fda4af" font-family="Segoe UI, Arial, sans-serif" font-size="11" text-anchor="middle">(Reverts toxic commit c002)</text>
+
+  <circle cx="372" cy="112" r="4.5" fill="#2dd4bf"/>
+  <circle cx="652" cy="108" r="5" fill="#a78bfa" stroke="#2dd4bf" stroke-width="2"/>
+  <text x="745" y="128" fill="#c4b5fd" font-family="Segoe UI, Arial, sans-serif" font-size="11.5" text-anchor="middle">Cold-Start Probe + Skill: calc_resonance_key (100% Win)</text>
+
+  <!-- X-axis labels -->
+  <g fill="#93a3cc" font-family="Consolas, monospace" font-size="12" text-anchor="middle">
+    <text x="92" y="285">E1</text><text x="162" y="285">E2</text><text x="232" y="285">E3</text><text x="302" y="285">E4</text>
+    <text x="372" y="285">E5</text><text x="442" y="285">E6</text><text x="512" y="285">E7</text><text x="582" y="285">E8</text>
+    <text x="652" y="285">E9</text><text x="722" y="285">E10</text><text x="792" y="285">E11</text><text x="862" y="285">E12</text>
+  </g>
+
+  <!-- Bottom Evolution Git DAG Strip -->
+  <rect x="28" y="302" width="864" height="42" rx="8" fill="#090e1d" stroke="#273459"/>
+  <text x="44" y="327" fill="#93a3cc" font-family="Consolas, monospace" font-size="12">EvolutionGitTree:</text>
+  <rect x="176" y="311" width="142" height="24" rx="5" fill="#19223c" stroke="#4f8cff"/>
+  <text x="247" y="327" fill="#e6ecff" font-family="Consolas, monospace" font-size="11.5" text-anchor="middle">c000_root (init)</text>
+  <text x="331" y="327" fill="#64748b" font-family="Consolas, monospace" font-size="13">→</text>
+  <rect x="346" y="311" width="166" height="24" rx="5" fill="#19223c" stroke="#2dd4bf"/>
+  <text x="429" y="327" fill="#2dd4bf" font-family="Consolas, monospace" font-size="11.5" text-anchor="middle">c001 (+calc_crc_patch)</text>
+  <text x="525" y="327" fill="#fb7185" font-family="Consolas, monospace" font-size="13">→</text>
+  <rect x="540" y="311" width="154" height="24" rx="5" fill="#2c1220" stroke="#fb7185" stroke-dasharray="3 2"/>
+  <text x="617" y="327" fill="#fb7185" font-family="Consolas, monospace" font-size="11.5" text-anchor="middle">x c002 [ROLLED_BACK]</text>
+  <text x="707" y="327" fill="#2dd4bf" font-family="Consolas, monospace" font-size="13">↪</text>
+  <rect x="722" y="311" width="156" height="24" rx="5" fill="#112a2e" stroke="#2dd4bf" stroke-width="1.5"/>
+  <text x="800" y="327" fill="#2dd4bf" font-family="Consolas, monospace" font-size="11.5" font-weight="700" text-anchor="middle">* c003 (HEAD · 2 skills)</text>
+</svg>

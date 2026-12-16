@@ -46,6 +46,11 @@ def main(argv: list[str] | None = None) -> int:
     log_p = sub.add_parser("log", help="Display Git-style self-modification commit & rollback history")
     log_p.add_argument("--state-dir", required=True, help="Directory containing evolution_tree.json")
 
+    ui_p = sub.add_parser("ui", help="Launch interactive EvoGit Web Studio dashboard in browser")
+    ui_p.add_argument("--host", default="127.0.0.1", help="Bind host (default: 127.0.0.1)")
+    ui_p.add_argument("--port", type=int, default=8765, help="Bind port (default: 8765)")
+    ui_p.add_argument("--no-browser", action="store_true", help="Do not auto-open default web browser")
+
     args = parser.parse_args(argv)
 
     if args.cmd == "audit":
@@ -80,6 +85,12 @@ def main(argv: list[str] | None = None) -> int:
             return 1
         tree = EvolutionGitTree(initial_config=HarnessPolicyConfig(), storage_path=tree_file)
         print(tree.format_log())
+        return 0
+
+    if args.cmd == "ui":
+        from .ui.server import run_studio_server
+
+        run_studio_server(host=args.host, port=args.port, open_browser=not args.no_browser)
         return 0
 
     return 0

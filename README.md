@@ -8,6 +8,8 @@
 [![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-blue.svg)](pyproject.toml)
 [![Zero Runtime Deps](https://img.shields.io/badge/Dependencies-Zero%20Mandatory-brightgreen.svg)](pyproject.toml)
 
+![EvoGit-Harness Trajectory & Canary Auto-Rollback](assets/ablation_overview.svg)
+
 ---
 
 ## 1. 为什么需要 EvoGit-Harness？（核心解决的三大痛点）
@@ -72,6 +74,9 @@ evogit audit
 
 # 4. 无需 API Key，一键复现小/中/大三尺寸模型 12 轮跨领域 RSI 消融实验
 evogit benchmark --provider simulated
+
+# 5. 启动内置交互式可视化控制台 EvoGit Studio（浏览器查看版本回退树、记忆效用分与沙箱技能源码）
+evogit ui --port 8765
 ```
 
 ### 接入魔搭（ModelScope）/ vLLM / OpenAI 真实开源模型
