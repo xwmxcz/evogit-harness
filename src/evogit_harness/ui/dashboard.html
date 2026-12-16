@@ -134,16 +134,29 @@
       <p>Read-Only Audit Console · Shared Persistent Memory (Tasks 70% + AGX Games 30%), Self-Modified Meta-Code Diffs &amp; Objective Canary Rollback</p>
     </div>
     <div class="controls">
-      <label>Model Scale:
-        <select id="scaleSel">
-          <option value="small">Small Tier</option>
-          <option value="medium">Medium Tier</option>
-          <option value="large" selected>Large Tier</option>
+      <label>模式:
+        <select id="providerSel" onchange="toggleLiveInputs()">
+          <option value="simulated">离线模拟器 (Simulated)</option>
+          <option value="openai">🟢 真实大模型 (ModelScope / OpenAI API)</option>
         </select>
       </label>
-      <label class="chk"><input type="checkbox" id="faultChk" checked /> 注入第3轮劣化补丁 (Fault Injection)</label>
+      <span id="simControls">
+        <label>Scale:
+          <select id="scaleSel">
+            <option value="small">Small Tier</option>
+            <option value="medium">Medium Tier</option>
+            <option value="large" selected>Large Tier</option>
+          </select>
+        </label>
+        <label class="chk" style="display:inline-flex;margin-left:8px"><input type="checkbox" id="faultChk" checked /> 注入第3轮劣化补丁</label>
+      </span>
+      <span id="liveControls" style="display:none;gap:8px;align-items:center;flex-wrap:wrap">
+        <input id="apiBaseInp" type="text" value="https://api-inference.modelscope.cn/v1" placeholder="API Base URL" style="background:var(--panel-alt);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:6px 9px;width:240px;font-size:12px" />
+        <input id="modelInp" type="text" value="Qwen/Qwen2.5-7B-Instruct" placeholder="Model ID (如 Qwen/Qwen2.5-7B-Instruct)" style="background:var(--panel-alt);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:6px 9px;width:210px;font-size:12px" />
+        <input id="apiKeyInp" type="password" placeholder="填入魔搭 Access Token" style="background:var(--panel-alt);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:6px 9px;width:190px;font-size:12px" />
+      </span>
       <label class="chk"><input type="checkbox" id="rbChk" checked /> 启用 Canary 自动回退</label>
-      <button class="primary" id="runBtn" onclick="runSeason()">重新运行 12 轮跨领域赛季</button>
+      <button class="primary" id="runBtn" onclick="runSeason()">运行跨领域自进化赛季</button>
     </div>
   </header>
 
@@ -194,25 +207,41 @@
       renderAll(data);
     }
 
+    function toggleLiveInputs() {
+      const isLive = document.getElementById('providerSel').value === 'openai';
+      document.getElementById('simControls').style.display = isLive ? 'none' : 'inline';
+      document.getElementById('liveControls').style.display = isLive ? 'inline-flex' : 'none';
+    }
+
     async function runSeason() {
       const btn = document.getElementById('runBtn');
+      const provider = document.getElementById('providerSel').value;
       btn.disabled = true;
-      btn.textContent = '赛季推演中...';
+      btn.textContent = provider === 'openai' ? '正在调用真实大模型推演赛季 (约25-50秒)...' : '赛季推演中...';
       try {
         const res = await fetch('/api/run', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
+            provider,
             scale: document.getElementById('scaleSel').value,
             inject_fault: document.getElementById('faultChk').checked,
             enable_rollback: document.getElementById('rbChk').checked,
+            api_base: document.getElementById('apiBaseInp').value.trim(),
+            model_name: document.getElementById('modelInp').value.trim(),
+            api_key: document.getElementById('apiKeyInp').value.trim(),
+            episode_count: provider === 'openai' ? 6 : 12,
           }),
         });
         const data = await res.json();
+        if (!res.ok || data.error) {
+          alert('运行出错: ' + (data.error || res.statusText));
+          return;
+        }
         renderAll(data);
       } finally {
         btn.disabled = false;
-        btn.textContent = '重新运行 12 轮跨领域赛季';
+        btn.textContent = '运行跨领域自进化赛季';
       }
     }
 
@@ -226,7 +255,7 @@
       const rollbacks = data.commits.filter(c => c.status === 'ROLLED_BACK').length;
 
       document.getElementById('kpis').innerHTML = `
-        <div class="kpi"><div class="label">自动探针标定档位</div><div class="val" style="color:var(--accent)">${data.detected_tier.toUpperCase()}</div></div>
+        <div class="kpi"><div class="label">当前引擎 / 探针标定档位</div><div class="val" style="color:var(--accent);font-size:18px">${data.model_label || data.scale} · ${data.detected_tier.toUpperCase()}</div></div>
         <div class="kpi"><div class="label">EvoGit 赛季均分</div><div class="val" style="color:var(--green)">${evoMean >= 0 ? '+' : ''}${evoMean.toFixed(3)}</div></div>
         <div class="kpi"><div class="label">总体任务/对局胜率</div><div class="val">${winRate.toFixed(1)}%</div></div>
         <div class="kpi"><div class="label">未知盲测新游戏胜率</div><div class="val" style="color:var(--purple)">${blindWin.toFixed(1)}%</div></div>
@@ -249,9 +278,11 @@
       const pathFor = (key) => eps.map((e, i) => `${i === 0 ? 'M' : 'L'} ${xOf(i).toFixed(1)} ${yOf(e[key]).toFixed(1)}`).join(' ');
       const yZero = yOf(0);
 
-      // Phase background bands
-      const x4 = (xOf(3) + xOf(4)) / 2;
-      const x8 = (xOf(7) + xOf(8)) / 2;
+      // Phase background bands (adapts dynamically to 6-episode live runs and 12-episode runs)
+      const s1 = Math.max(1, Math.floor(eps.length / 3));
+      const s2 = Math.min(eps.length - 1, s1 * 2);
+      const x4 = (xOf(s1 - 1) + xOf(s1)) / 2;
+      const x8 = (xOf(s2 - 1) + xOf(s2)) / 2;
 
       const dots = eps.map((e, i) => `
         <circle cx="${xOf(i)}" cy="${yOf(e.evogit_reward)}" r="4" fill="#2dd4bf">

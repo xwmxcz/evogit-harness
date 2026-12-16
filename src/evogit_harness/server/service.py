@@ -279,12 +279,20 @@ def create_unattended_http_server(
                 return
 
             if self.path == "/api/run":
-                observatory_cache["season"] = build_live_season_payload(
-                    scale=str(payload.get("scale", "large")),
-                    inject_fault=bool(payload.get("inject_fault", True)),
-                    enable_rollback=bool(payload.get("enable_rollback", True)),
-                )
-                self._send_json(observatory_cache["season"])
+                try:
+                    observatory_cache["season"] = build_live_season_payload(
+                        provider=str(payload.get("provider", "simulated")),
+                        scale=str(payload.get("scale", "large")),
+                        inject_fault=bool(payload.get("inject_fault", True)),
+                        enable_rollback=bool(payload.get("enable_rollback", True)),
+                        api_base=payload.get("api_base"),
+                        api_key=payload.get("api_key"),
+                        model_name=payload.get("model_name"),
+                        episode_count=int(payload.get("episode_count", 12)),
+                    )
+                    self._send_json(observatory_cache["season"])
+                except Exception as exc:
+                    self._send_json({"error": str(exc)}, HTTPStatus.BAD_REQUEST)
                 return
 
             self.send_error(HTTPStatus.NOT_FOUND, "Endpoint not found")
