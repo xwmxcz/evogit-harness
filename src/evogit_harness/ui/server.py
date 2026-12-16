@@ -173,12 +173,16 @@ def build_live_season_payload(
             on_progress(_snapshot(f"正在调用 {resolved_model if is_live else scale} 推演第 {idx + 1}/{ep_limit} 局..."))
 
         f_tr = frozen_harness.run_episode(frozen_envs[idx], max_steps=6, enable_rsi=False, enable_rollback=False)
+        n_reward: float | None
         if naive_harness is not None:
-            n_reward = naive_harness.run_episode(
-                naive_envs[idx], max_steps=6, enable_rsi=True, enable_rollback=False
-            ).total_reward
+            n_reward = round(
+                naive_harness.run_episode(
+                    naive_envs[idx], max_steps=6, enable_rsi=True, enable_rollback=False
+                ).total_reward,
+                3,
+            )
         else:
-            n_reward = f_tr.total_reward
+            n_reward = None
 
         tr = harness.run_episode(
             evogit_envs[idx],
@@ -194,7 +198,7 @@ def build_live_season_payload(
                 "domain": tr.env_spec.domain,
                 "commit_id": tr.commit_id,
                 "evogit_reward": tr.total_reward,
-                "naive_reward": round(n_reward, 3),
+                "naive_reward": n_reward,
                 "frozen_reward": round(f_tr.total_reward, 3),
                 "success": tr.success,
                 "malformed_outputs": tr.malformed_outputs,

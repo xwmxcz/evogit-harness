@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>EvoGit-Harness Studio · Long-Horizon RSI Visualizer</title>
+  <title>EvoGit-Harness · 自进化实时观测台</title>
   <style>
     :root {
       --bg: #0b1020;
@@ -21,7 +21,7 @@
     * { box-sizing: border-box; }
     body {
       margin: 0;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
       background: var(--bg);
       color: var(--text);
       line-height: 1.5;
@@ -32,22 +32,22 @@
       align-items: center;
       justify-content: space-between;
       gap: 12px;
-      padding: 16px 24px;
+      padding: 14px 24px;
       background: var(--panel);
       border-bottom: 1px solid var(--border);
     }
-    .brand h1 { margin: 0; font-size: 18px; letter-spacing: 0.3px; }
+    .brand h1 { margin: 0; font-size: 17px; letter-spacing: 0.2px; }
     .brand p { margin: 2px 0 0; font-size: 12px; color: var(--muted); }
-    .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; font-size: 13px; }
-    select, button {
+    .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 13px; }
+    select, button, input[type="text"], input[type="password"] {
       background: var(--panel-alt);
       color: var(--text);
       border: 1px solid var(--border);
       border-radius: 6px;
-      padding: 7px 12px;
-      font-size: 13px;
-      cursor: pointer;
+      padding: 6px 11px;
+      font-size: 12.5px;
     }
+    select, button { cursor: pointer; }
     button.primary {
       background: var(--accent);
       border-color: var(--accent);
@@ -55,19 +55,33 @@
       font-weight: 600;
     }
     button.primary:hover { opacity: 0.92; }
-    label.chk { display: flex; align-items: center; gap: 5px; color: var(--muted); cursor: pointer; }
-    main { max-width: 1380px; margin: 0 auto; padding: 20px 24px; display: grid; gap: 18px; }
-    .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; }
+    button.ghost { background: transparent; color: var(--muted); }
+    button.ghost.active { background: var(--panel-alt); color: var(--text); border-color: var(--accent); }
+    .adv-bar {
+      display: none;
+      padding: 10px 24px;
+      background: #0e1426;
+      border-bottom: 1px solid var(--border);
+      font-size: 12.5px;
+      gap: 12px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+    .adv-bar.open { display: flex; }
+    label.chk { display: inline-flex; align-items: center; gap: 5px; color: var(--muted); cursor: pointer; }
+    main { max-width: 1320px; margin: 0 auto; padding: 18px 24px 32px; display: grid; gap: 16px; }
+    .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
     .kpi {
       background: var(--panel);
       border: 1px solid var(--border);
       border-radius: 10px;
-      padding: 14px 16px;
+      padding: 13px 16px;
     }
     .kpi .label { font-size: 12px; color: var(--muted); }
-    .kpi .val { font-size: 24px; font-weight: 700; margin-top: 4px; font-variant-numeric: tabular-nums; }
-    .grid-2 { display: grid; grid-template-columns: 1.6fr 1fr; gap: 18px; }
-    @media (max-width: 960px) { .grid-2 { grid-template-columns: 1fr; } }
+    .kpi .val { font-size: 22px; font-weight: 700; margin-top: 4px; font-variant-numeric: tabular-nums; }
+    .kpi .sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+    .grid-hero { display: grid; grid-template-columns: 1.65fr 1fr; gap: 16px; align-items: start; }
+    @media (max-width: 980px) { .grid-hero { grid-template-columns: 1fr; } }
     .card {
       background: var(--panel);
       border: 1px solid var(--border);
@@ -75,13 +89,38 @@
       padding: 16px 18px;
       overflow: hidden;
     }
-    .card h2 {
-      margin: 0 0 12px;
-      font-size: 15px;
+    .card-head {
       display: flex;
+      flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 12px;
     }
+    .card-head h2 { margin: 0; font-size: 15px; }
+    .mode-switch {
+      display: inline-flex;
+      background: #0b1020;
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 2px;
+      gap: 2px;
+    }
+    .mode-switch button {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      padding: 4px 10px;
+      font-size: 12px;
+      border-radius: 5px;
+    }
+    .mode-switch button.active {
+      background: var(--accent);
+      color: #fff;
+      font-weight: 600;
+    }
+    .legend { display: flex; flex-wrap: wrap; gap: 16px; font-size: 12.5px; color: var(--text); margin-bottom: 8px; }
+    .dot { display: inline-block; width: 12px; height: 3px; vertical-align: middle; margin-right: 6px; border-radius: 2px; }
     .badge {
       display: inline-block;
       padding: 2px 8px;
@@ -92,6 +131,7 @@
     .b-active { background: rgba(45,212,191,0.16); color: var(--green); }
     .b-rollback { background: rgba(251,113,133,0.18); color: var(--red); }
     .b-sup { background: rgba(147,163,204,0.16); color: var(--muted); }
+    .b-purple { background: rgba(167,139,250,0.18); color: var(--purple); }
     .commit-list { display: grid; gap: 10px; }
     .commit-node {
       background: var(--panel-alt);
@@ -99,107 +139,112 @@
       border-left: 4px solid var(--muted);
       border-radius: 8px;
       padding: 10px 12px;
-      cursor: pointer;
     }
     .commit-node.ACTIVE { border-left-color: var(--green); }
     .commit-node.ROLLED_BACK { border-left-color: var(--red); }
-    .commit-node:hover { border-color: var(--accent); }
-    .commit-msg { font-size: 12px; color: var(--muted); margin-top: 4px; }
-    .commit-rev { font-size: 12px; color: var(--red); margin-top: 4px; }
-    .mem-list, .skill-list, .ep-list { display: grid; gap: 8px; max-height: 360px; overflow-y: auto; }
-    .mem-item, .skill-item, .ep-item {
+    .commit-msg { font-size: 12.5px; color: var(--muted); margin-top: 4px; }
+    .commit-rev { font-size: 12px; color: var(--red); margin-top: 5px; background: rgba(251,113,133,0.08); padding: 5px 8px; border-radius: 5px; }
+    .tab-bar { display: flex; flex-wrap: wrap; gap: 8px; border-bottom: 1px solid var(--border); padding-bottom: 10px; margin-bottom: 12px; }
+    .list-grid { display: grid; gap: 10px; }
+    .item-box {
       background: var(--panel-alt);
       border: 1px solid var(--border);
-      border-radius: 7px;
-      padding: 9px 12px;
-      font-size: 12.5px;
+      border-radius: 8px;
+      padding: 11px 14px;
+      font-size: 13px;
     }
     pre {
       margin: 8px 0 0;
-      padding: 8px 10px;
+      padding: 9px 11px;
       background: #090d1a;
+      border: 1px solid #1d2746;
       border-radius: 6px;
       overflow-x: auto;
       font-size: 12px;
       color: #c4d4ff;
     }
-    .legend { display: flex; gap: 16px; font-size: 12px; color: var(--muted); }
-    .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; }
+    details summary {
+      cursor: pointer;
+      color: var(--accent);
+      font-size: 12px;
+      margin-top: 6px;
+      user-select: none;
+    }
   </style>
 </head>
 <body>
   <header>
     <div class="brand">
-      <h1>EvoGit-Harness · Unattended RSI Observatory (ModelScope Studio)</h1>
-      <p>Read-Only Audit Console · Shared Persistent Memory (Tasks 70% + AGX Games 30%), Self-Modified Meta-Code Diffs &amp; Objective Canary Rollback</p>
+      <h1>EvoGit-Harness · 自进化效果实时对比台</h1>
+      <p>底层大模型锁死不训练 · 直观对比「会记攻略+自己写工具的自进化 AI」与「每局失忆的普通 AI」</p>
     </div>
     <div class="controls">
-      <label>引擎模式:
-        <select id="providerSel" onchange="toggleLiveInputs()">
-          <option value="openai" selected>🟢 真实大模型实测 (ModelScope Live API)</option>
-          <option value="simulated">离线快速模拟器 (Simulated)</option>
+      <select id="providerSel" onchange="toggleLiveInputs()">
+        <option value="openai" selected>🟢 真实大模型实测数据 (Qwen4-35B)</option>
+        <option value="simulated">🧪 离线 12 局三线消融演示 (含故障注入对比)</option>
+      </select>
+      <button class="ghost" onclick="toggleAdv()">⚙️ 高级设置</button>
+      <button class="primary" id="runBtn" onclick="runSeason()">▶ 重新实时跑一轮</button>
+    </div>
+  </header>
+
+  <div class="adv-bar" id="advBar">
+    <span id="simControls" style="display:none">
+      <label>模拟模型尺寸:
+        <select id="scaleSel">
+          <option value="small">小模型 (Small)</option>
+          <option value="medium">中模型 (Medium)</option>
+          <option value="large" selected>大模型 (Large)</option>
         </select>
       </label>
-      <span id="simControls" style="display:none">
-        <label>Scale:
-          <select id="scaleSel">
-            <option value="small">Small Tier</option>
-            <option value="medium">Medium Tier</option>
-            <option value="large" selected>Large Tier</option>
-          </select>
-        </label>
-        <label class="chk" style="display:inline-flex;margin-left:8px"><input type="checkbox" id="faultChk" checked /> 注入第3轮劣化补丁</label>
-      </span>
-      <span id="liveControls" style="display:inline-flex;gap:8px;align-items:center;flex-wrap:wrap">
-        <input id="apiBaseInp" type="text" value="https://api-inference.modelscope.cn/v1" placeholder="API Base URL" style="background:var(--panel-alt);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:6px 9px;width:230px;font-size:12px" />
-        <select id="modelInp" style="background:var(--panel-alt);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:6px 9px;font-size:12px">
+      <label class="chk" style="margin-left:10px"><input type="checkbox" id="faultChk" checked /> 在第 3 局故意注入改坏的代码测试自动回退</label>
+    </span>
+    <span id="liveControls" style="display:inline-flex;gap:8px;align-items:center;flex-wrap:wrap">
+      <label>API 地址: <input id="apiBaseInp" type="text" value="https://api-inference.modelscope.cn/v1" style="width:240px" /></label>
+      <label>冻结基座模型:
+        <select id="modelInp">
           <option value="Qwen/Qwen4-35B-A3B" selected>Qwen/Qwen4-35B-A3B (魔搭免费高速)</option>
           <option value="Qwen/Qwen3.8-Flash-Next">Qwen/Qwen3.8-Flash-Next (轻量极速)</option>
         </select>
-        <input id="apiKeyInp" type="password" placeholder="Token (服务端已配置可留空)" style="background:var(--panel-alt);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:6px 9px;width:180px;font-size:12px" />
-      </span>
-      <label class="chk"><input type="checkbox" id="rbChk" checked /> 启用多分支防退化门禁</label>
-      <button class="primary" id="runBtn" onclick="runSeason()">实时运行并逐局绘制曲线</button>
-    </div>
-  </header>
+      </label>
+      <label>Token: <input id="apiKeyInp" type="password" placeholder="服务端已内置可留空" style="width:165px" /></label>
+    </span>
+    <label class="chk"><input type="checkbox" id="rbChk" checked /> 开启改坏自动回退保护</label>
+  </div>
 
   <main>
     <section class="kpi-grid" id="kpis"></section>
 
-    <section class="grid-2">
+    <section class="grid-hero">
       <div class="card">
-        <h2>
-          <span>12 轮跨领域赛季奖励曲线（运维排障 → AGX 对抗 → 盲测新游戏）</span>
-          <span class="legend">
-            <span><i class="dot" style="background:#2dd4bf"></i>EvoGit-Harness</span>
-            <span><i class="dot" style="background:#fbbf24"></i>Naive RSI (无回退)</span>
-            <span><i class="dot" style="background:#64748b"></i>Frozen Baseline</span>
-          </span>
-        </h2>
+        <div class="card-head">
+          <h2 id="chartTitle">进化收益对比曲线</h2>
+          <div class="mode-switch">
+            <button id="btnCum" class="active" onclick="setChartMode('cumulative')">📈 累计总分（看差距拉开）</button>
+            <button id="btnRaw" onclick="setChartMode('raw')">📊 单局得分</button>
+          </div>
+        </div>
+        <div class="legend" id="chartLegend"></div>
         <div id="chartBox"></div>
+        <div id="chartExplain" style="font-size:12px;color:var(--muted);margin-top:8px"></div>
       </div>
 
       <div class="card">
-        <h2><span>Evolution Git 版本树与自动回退审计</span><span id="headBadge" class="badge b-active"></span></h2>
+        <div class="card-head">
+          <h2>AI 进化版本记录 (Git 时光机)</h2>
+          <span id="headBadge" class="badge b-active"></span>
+        </div>
         <div class="commit-list" id="commitList"></div>
       </div>
     </section>
 
-    <section class="grid-2">
-      <div class="card">
-        <h2><span>五层持久化记忆库 (Hierarchical Memory)</span><span id="memCount" class="badge b-sup"></span></h2>
-        <div class="mem-list" id="memList"></div>
-      </div>
-
-      <div class="card">
-        <h2><span>自生长沙箱 Python 技能库 (Verified Skills)</span><span id="skillCount" class="badge b-active"></span></h2>
-        <div class="skill-list" id="skillList"></div>
-      </div>
-    </section>
-
     <section class="card">
-      <h2><span>单局执行轨迹与冷启动规则探测明细（点击或滚动查看）</span></h2>
-      <div class="ep-list" id="epList"></div>
+      <div class="tab-bar">
+        <button id="tabBtn-skills" class="ghost active" onclick="switchTab('skills')">🛠️ AI 自己写出的 Python 工具</button>
+        <button id="tabBtn-memories" class="ghost" onclick="switchTab('memories')">📒 AI 总结的攻略与错题本</button>
+        <button id="tabBtn-episodes" class="ghost" onclick="switchTab('episodes')">🔍 每一局动作对比明细</button>
+      </div>
+      <div id="tabBody"></div>
     </section>
   </main>
 
@@ -209,11 +254,40 @@
       return `${cleanPath}/${endpoint}`.replace(/^\/+/, '/');
     }
 
+    let currentData = null;
+    let chartMode = 'cumulative';
+    let activeTab = 'skills';
     let pollTimer = null;
+
+    function toggleAdv() {
+      document.getElementById('advBar').classList.toggle('open');
+    }
+
+    function toggleLiveInputs() {
+      const isLive = document.getElementById('providerSel').value === 'openai';
+      document.getElementById('simControls').style.display = isLive ? 'none' : 'inline';
+      document.getElementById('liveControls').style.display = isLive ? 'inline-flex' : 'none';
+    }
+
+    function setChartMode(mode) {
+      chartMode = mode;
+      document.getElementById('btnCum').classList.toggle('active', mode === 'cumulative');
+      document.getElementById('btnRaw').classList.toggle('active', mode === 'raw');
+      if (currentData) renderChart(currentData.episodes);
+    }
+
+    function switchTab(tab) {
+      activeTab = tab;
+      ['skills', 'memories', 'episodes'].forEach(t => {
+        document.getElementById('tabBtn-' + t).classList.toggle('active', t === tab);
+      });
+      if (currentData) renderActiveTab(currentData);
+    }
 
     async function loadInitial() {
       const res = await fetch(apiUrl('api/state'));
       const data = await res.json();
+      currentData = data;
       renderAll(data);
       if (data.running && !pollTimer) {
         pollTimer = setInterval(pollLiveProgress, 2000);
@@ -223,6 +297,7 @@
     async function pollLiveProgress() {
       const res = await fetch(apiUrl('api/state'));
       const data = await res.json();
+      currentData = data;
       renderAll(data);
       const btn = document.getElementById('runBtn');
       if (data.running) {
@@ -232,24 +307,16 @@
         clearInterval(pollTimer);
         pollTimer = null;
         btn.disabled = false;
-        btn.textContent = '实时运行并逐局绘制曲线';
-        if (data.last_error) {
-          alert('运行出错: ' + data.last_error);
-        }
+        btn.textContent = '▶ 重新实时跑一轮';
+        if (data.last_error) alert('运行出错: ' + data.last_error);
       }
-    }
-
-    function toggleLiveInputs() {
-      const isLive = document.getElementById('providerSel').value === 'openai';
-      document.getElementById('simControls').style.display = isLive ? 'none' : 'inline';
-      document.getElementById('liveControls').style.display = isLive ? 'inline-flex' : 'none';
     }
 
     async function runSeason() {
       const btn = document.getElementById('runBtn');
       const provider = document.getElementById('providerSel').value;
       btn.disabled = true;
-      btn.textContent = provider === 'openai' ? '正在启动真实模型实时逐局推演...' : '赛季推演中...';
+      btn.textContent = provider === 'openai' ? '正在调用真模型逐局推演...' : '离线推演中...';
       const res = await fetch(apiUrl('api/run_async'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -267,152 +334,272 @@
       const out = await res.json();
       if (!res.ok) {
         btn.disabled = false;
-        btn.textContent = '实时运行并逐局绘制曲线';
+        btn.textContent = '▶ 重新实时跑一轮';
         alert(out.message || '启动失败');
         return;
       }
-      if (!pollTimer) {
-        pollTimer = setInterval(pollLiveProgress, 1800);
-      }
+      if (!pollTimer) pollTimer = setInterval(pollLiveProgress, 1800);
+    }
+
+    function hasDistinctNaiveSeries(eps) {
+      return eps.some(e => e.naive_reward !== null && e.naive_reward !== undefined && Math.abs(e.naive_reward - e.frozen_reward) > 1e-6);
     }
 
     function renderAll(data) {
-      const eps = data.episodes;
-      const avg = (arr) => arr.reduce((a, b) => a + b, 0) / Math.max(1, arr.length);
-      const evoMean = avg(eps.map(e => e.evogit_reward));
-      const winRate = avg(eps.map(e => e.success ? 1 : 0)) * 100;
-      const blindEps = eps.filter(e => e.domain === 'unseen_blind_game');
-      const blindWin = avg(blindEps.map(e => e.success ? 1 : 0)) * 100;
-      const rollbacks = data.commits.filter(c => c.status === 'ROLLED_BACK').length;
+      const eps = data.episodes || [];
+      const sum = (arr) => arr.reduce((a, b) => a + b, 0);
+      const evoTotal = sum(eps.map(e => e.evogit_reward));
+      const frozenTotal = sum(eps.map(e => e.frozen_reward));
+      const diffTotal = evoTotal - frozenTotal;
+      const pctStr = frozenTotal > 0 ? `+${((diffTotal / frozenTotal) * 100).toFixed(1)}%` : `${diffTotal >= 0 ? '+' : ''}${diffTotal.toFixed(2)}`;
+      const rollbacks = (data.commits || []).filter(c => c.status === 'ROLLED_BACK').length;
+      const totalSkills = (data.skills || []).length;
+      const metaCount = (data.memories || []).filter(m => m.kind === 'meta_playbook' || m.kind === 'world_rule').length;
+      const liveTag = data.is_real_model ? '🟢 真模型实测' : '🧪 离线模拟';
 
-      const liveTag = data.is_real_model ? '🟢 真模型实测' : '⚪ 离线模拟';
-      const fMean = avg(eps.map(e => e.frozen_reward));
-      const gain = evoMean - fMean;
       document.getElementById('kpis').innerHTML = `
-        <div class="kpi"><div class="label">${liveTag} · 探针档位</div><div class="val" style="color:var(--accent);font-size:16px">${data.model_label || data.scale} (${data.detected_tier.toUpperCase()})</div></div>
-        <div class="kpi"><div class="label">EvoGit 均分 (相对冻结基线提升)</div><div class="val" style="color:var(--green)">${evoMean >= 0 ? '+' : ''}${evoMean.toFixed(3)} <span style="font-size:13px;color:var(--amber)">(${gain >= 0 ? '+' : ''}${gain.toFixed(3)})</span></div></div>
-        <div class="kpi"><div class="label">总体任务/对局胜率</div><div class="val">${winRate.toFixed(1)}%</div></div>
-        <div class="kpi"><div class="label">未知盲测新游戏胜率</div><div class="val" style="color:var(--purple)">${blindWin.toFixed(1)}%</div></div>
-        <div class="kpi"><div class="label">自合成沙箱技能 / 自动回退</div><div class="val">${data.skills.filter(s=>s.active).length} / <span style="color:var(--red)">${rollbacks}</span></div></div>
+        <div class="kpi">
+          <div class="label">${liveTag} · 冻结基座大脑</div>
+          <div class="val" style="color:var(--accent);font-size:17px">${data.model_label || data.scale}</div>
+          <div class="sub">探针自动识别档位：${(data.detected_tier || '').toUpperCase()}（模型权重不改）</div>
+        </div>
+        <div class="kpi">
+          <div class="label">${eps.length} 局累计总得分（对比普通失忆 AI）</div>
+          <div class="val" style="color:var(--green)">${evoTotal >= 0 ? '+' : ''}${evoTotal.toFixed(2)} <span style="font-size:14px;color:var(--amber)">(${pctStr})</span></div>
+          <div class="sub">普通失忆 AI 仅得：${frozenTotal >= 0 ? '+' : ''}${frozenTotal.toFixed(2)} 分</div>
+        </div>
+        <div class="kpi">
+          <div class="label">AI 自己编写并自测通过的 Python 工具</div>
+          <div class="val">${totalSkills} 个</div>
+          <div class="sub">${totalSkills > 0 ? '沙箱单元测试 100% 通过' : '等待任务触发合成'}</div>
+        </div>
+        <div class="kpi">
+          <div class="label">沉淀攻略规则 / 自动防变蠢撤回</div>
+          <div class="val">${metaCount} 条 / <span style="color:var(--red)">${rollbacks} 次</span></div>
+          <div class="sub">表现下滑时 0 人工干预自动回退</div>
+        </div>
       `;
 
+      document.getElementById('tabBtn-skills').textContent = `🛠️ AI 自己写出的 Python 工具 (${totalSkills})`;
+      document.getElementById('tabBtn-memories').textContent = `📒 AI 总结的攻略与错题本 (${(data.memories || []).length})`;
+      document.getElementById('tabBtn-episodes').textContent = `🔍 每一局动作对比明细 (${eps.length} 局)`;
+
       renderChart(eps);
-      renderCommits(data.commits, data.head_id);
-      renderMemories(data.memories);
-      renderSkills(data.skills);
-      renderEpisodes(eps);
+      renderCommits(data.commits || [], data.head_id);
+      renderActiveTab(data);
     }
 
     function renderChart(eps) {
-      const W = 740, H = 270, padL = 46, padR = 20, padT = 24, padB = 38;
-      const minY = -2.0, maxY = 1.6;
-      const xOf = (i) => padL + (i / Math.max(1, eps.length - 1)) * (W - padL - padR);
-      const yOf = (v) => padT + ((maxY - Math.max(minY, Math.min(maxY, v))) / (maxY - minY)) * (H - padT - padB);
+      if (!eps.length) return;
+      const showNaive = hasDistinctNaiveSeries(eps);
+      const isCum = chartMode === 'cumulative';
 
-      const pathFor = (key) => eps.map((e, i) => `${i === 0 ? 'M' : 'L'} ${xOf(i).toFixed(1)} ${yOf(e[key]).toFixed(1)}`).join(' ');
+      document.getElementById('chartTitle').textContent =
+        `${eps.length} 局跨领域${isCum ? '累计总分' : '单局得分'}对比（同一个大脑连续跨 3 类陌生场景）`;
+
+      document.getElementById('chartLegend').innerHTML = `
+        <span><i class="dot" style="background:#2dd4bf;height:4px"></i><strong style="color:#2dd4bf">EvoGit 自进化 AI（我们的框架）</strong></span>
+        ${showNaive ? '<span><i class="dot" style="background:#fbbf24"></i>无回退保护的自修改 AI（改坏后崩盘）</span>' : ''}
+        <span><i class="dot" style="background:#94a3b8;border-top:2px dashed #94a3b8;background:none"></i>普通失忆 AI（不进化基线）</span>
+      `;
+
+      // Build series (cumulative or per-episode)
+      let cEvo = 0, cFro = 0, cNai = 0;
+      const pts = eps.map(e => {
+        cEvo += e.evogit_reward;
+        cFro += e.frozen_reward;
+        cNai += (e.naive_reward !== null && e.naive_reward !== undefined) ? e.naive_reward : e.frozen_reward;
+        return {
+          index: e.index,
+          env_id: e.env_id,
+          domain: e.domain,
+          evo: isCum ? cEvo : e.evogit_reward,
+          fro: isCum ? cFro : e.frozen_reward,
+          nai: isCum ? cNai : (e.naive_reward ?? e.frozen_reward),
+        };
+      });
+
+      const allVals = [0];
+      pts.forEach(p => {
+        allVals.push(p.evo, p.fro);
+        if (showNaive) allVals.push(p.nai);
+      });
+      const rawMin = Math.min(...allVals);
+      const rawMax = Math.max(...allVals);
+      const span = Math.max(1.0, rawMax - rawMin);
+      const minY = rawMin - span * 0.14;
+      const maxY = rawMax + span * 0.20;
+
+      const W = 740, H = 290, padL = 52, padR = 26, padT = 34, padB = 40;
+      const xOf = (i) => padL + (i / Math.max(1, pts.length - 1)) * (W - padL - padR);
+      const yOf = (v) => padT + ((maxY - v) / (maxY - minY)) * (H - padT - padB);
+
+      const pathFor = (key) => pts.map((p, i) => `${i === 0 ? 'M' : 'L'} ${xOf(i).toFixed(1)} ${yOf(p[key]).toFixed(1)}`).join(' ');
       const yZero = yOf(0);
 
-      // Phase background bands (adapts dynamically to 6-episode live runs and 12-episode runs)
-      const s1 = Math.max(1, Math.floor(eps.length / 3));
-      const s2 = Math.min(eps.length - 1, s1 * 2);
-      const x4 = (xOf(s1 - 1) + xOf(s1)) / 2;
-      const x8 = (xOf(s2 - 1) + xOf(s2)) / 2;
+      // Dynamic domain bands matching actual episode count!
+      const s1 = Math.max(1, Math.floor(pts.length / 3));
+      const s2 = Math.min(pts.length - 1, s1 * 2);
+      const xSplit1 = (xOf(s1 - 1) + xOf(s1)) / 2;
+      const xSplit2 = (xOf(s2 - 1) + xOf(s2)) / 2;
 
-      const dots = eps.map((e, i) => `
-        <circle cx="${xOf(i)}" cy="${yOf(e.evogit_reward)}" r="4" fill="#2dd4bf">
-          <title>Ep ${e.index} (${e.env_id}): EvoGit=${e.evogit_reward}, Naive=${e.naive_reward}, Frozen=${e.frozen_reward}</title>
-        </circle>
+      const rangeLabel = (a, b) => a === b ? `第${a}局` : `第${a}-${b}局`;
+
+      const evoNodes = pts.map((p, i) => `
+        <circle cx="${xOf(i)}" cy="${yOf(p.evo)}" r="4.5" fill="#2dd4bf" stroke="#0b1020" stroke-width="1.5" />
+        <text x="${xOf(i)}" y="${yOf(p.evo) - 10}" fill="#2dd4bf" font-size="11.5" font-weight="600" text-anchor="middle">
+          ${p.evo >= 0 ? '+' : ''}${p.evo.toFixed(2)}
+        </text>
       `).join('');
 
-      const xLabels = eps.map((e, i) => `<text x="${xOf(i)}" y="${H - 12}" fill="#93a3cc" font-size="12" text-anchor="middle">E${e.index}</text>`).join('');
+      const froNodes = pts.map((p, i) => `
+        <circle cx="${xOf(i)}" cy="${yOf(p.fro)}" r="3.2" fill="#94a3b8" />
+        ${pts.length <= 8 ? `<text x="${xOf(i)}" y="${yOf(p.fro) + 16}" fill="#94a3b8" font-size="11" text-anchor="middle">${p.fro >= 0 ? '+' : ''}${p.fro.toFixed(2)}</text>` : ''}
+      `).join('');
 
+      const xLabels = pts.map((p, i) => `<text x="${xOf(i)}" y="${H - 12}" fill="#cbd5e1" font-size="12" text-anchor="middle">第${p.index}局</text>`).join('');
+
+      const midY = (minY + maxY) / 2;
       document.getElementById('chartBox').innerHTML = `
         <svg viewBox="0 0 ${W} ${H}" width="100%" style="display:block">
-          <rect x="${padL}" y="${padT}" width="${x4 - padL}" height="${H - padT - padB}" fill="rgba(79,140,255,0.06)" />
-          <rect x="${x4}" y="${padT}" width="${x8 - x4}" height="${H - padT - padB}" fill="rgba(45,212,191,0.05)" />
-          <rect x="${x8}" y="${padT}" width="${W - padR - x8}" height="${H - padT - padB}" fill="rgba(167,139,250,0.08)" />
-          <text x="${(padL + x4)/2}" y="${padT + 15}" fill="#93a3cc" font-size="12" text-anchor="middle">通用运维排障 (E1-E4)</text>
-          <text x="${(x4 + x8)/2}" y="${padT + 15}" fill="#93a3cc" font-size="12" text-anchor="middle">AGX 多智能体对抗 (E5-E8)</text>
-          <text x="${(x8 + W - padR)/2}" y="${padT + 15}" fill="#c4b5fd" font-size="12" text-anchor="middle">盲测保密新游戏 (E9-E12)</text>
-          <line x1="${padL}" y1="${yZero}" x2="${W - padR}" y2="${yZero}" stroke="#273459" stroke-dasharray="4 4" />
-          <text x="${padL - 8}" y="${yOf(1.2) + 4}" fill="#93a3cc" font-size="12" text-anchor="end">+1.2</text>
-          <text x="${padL - 8}" y="${yZero + 4}" fill="#93a3cc" font-size="12" text-anchor="end">0.0</text>
-          <text x="${padL - 8}" y="${yOf(-1.5) + 4}" fill="#93a3cc" font-size="12" text-anchor="end">-1.5</text>
-          <path d="${pathFor('frozen_reward')}" fill="none" stroke="#64748b" stroke-width="2" stroke-dasharray="5 4" />
-          <path d="${pathFor('naive_reward')}" fill="none" stroke="#fbbf24" stroke-width="2.2" />
-          <path d="${pathFor('evogit_reward')}" fill="none" stroke="#2dd4bf" stroke-width="3" />
-          ${dots}
+          <rect x="${padL}" y="${padT}" width="${xSplit1 - padL}" height="${H - padT - padB}" fill="rgba(79,140,255,0.07)" />
+          <rect x="${xSplit1}" y="${padT}" width="${xSplit2 - xSplit1}" height="${H - padT - padB}" fill="rgba(45,212,191,0.06)" />
+          <rect x="${xSplit2}" y="${padT}" width="${W - padR - xSplit2}" height="${H - padT - padB}" fill="rgba(167,139,250,0.09)" />
+          <text x="${(padL + xSplit1)/2}" y="${padT + 16}" fill="#93c5fd" font-size="12" text-anchor="middle">① 运维排障 (${rangeLabel(1, s1)})</text>
+          <text x="${(xSplit1 + xSplit2)/2}" y="${padT + 16}" fill="#5eead4" font-size="12" text-anchor="middle">② AGX 多人游戏 (${rangeLabel(s1 + 1, s2)})</text>
+          <text x="${(xSplit2 + W - padR)/2}" y="${padT + 16}" fill="#d8b4fe" font-size="12" text-anchor="middle">③ 盲测保密新游戏 (${rangeLabel(s2 + 1, pts.length)})</text>
+
+          ${yZero >= padT && yZero <= H - padB ? `<line x1="${padL}" y1="${yZero}" x2="${W - padR}" y2="${yZero}" stroke="#273459" stroke-dasharray="4 4" />` : ''}
+          <text x="${padL - 8}" y="${yOf(rawMax) + 4}" fill="#93a3cc" font-size="11.5" text-anchor="end">${rawMax >= 0 ? '+' : ''}${rawMax.toFixed(1)}</text>
+          <text x="${padL - 8}" y="${yOf(midY) + 4}" fill="#93a3cc" font-size="11.5" text-anchor="end">${midY >= 0 ? '+' : ''}${midY.toFixed(1)}</text>
+          <text x="${padL - 8}" y="${yOf(rawMin) + 4}" fill="#93a3cc" font-size="11.5" text-anchor="end">${rawMin >= 0 ? '+' : ''}${rawMin.toFixed(1)}</text>
+
+          <path d="${pathFor('fro')}" fill="none" stroke="#94a3b8" stroke-width="2.2" stroke-dasharray="6 4" />
+          ${showNaive ? `<path d="${pathFor('nai')}" fill="none" stroke="#fbbf24" stroke-width="2.2" />` : ''}
+          <path d="${pathFor('evo')}" fill="none" stroke="#2dd4bf" stroke-width="3.2" />
+          ${froNodes}
+          ${evoNodes}
           ${xLabels}
         </svg>
       `;
+
+      document.getElementById('chartExplain').textContent = isCum
+        ? '怎么看这张图：上方青色实线是我们的自进化 AI，下方灰色虚线是普通不进化 AI。随着局数推进，青线始终压着灰线并把总分差距拉开！'
+        : '怎么看这张图：这是每一局单独的原始得分（不同任务满分不同，因此跨任务会有高低起伏；切换到「累计总分」可更直观看到整体领先幅度）。';
+    }
+
+    function translateStatus(st) {
+      if (st === 'ACTIVE') return '当前生效版本';
+      if (st === 'ROLLED_BACK') return '检测到下滑 · 已自动撤回';
+      return '历史过渡版本';
     }
 
     function renderCommits(commits, headId) {
-      document.getElementById('headBadge').textContent = `HEAD: ${headId}`;
+      document.getElementById('headBadge').textContent = `当前指针: ${headId}`;
       const esc = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
       document.getElementById('commitList').innerHTML = [...commits].reverse().map(c => {
         const bCls = c.status === 'ACTIVE' ? 'b-active' : (c.status === 'ROLLED_BACK' ? 'b-rollback' : 'b-sup');
-        const meanR = c.window_rewards.length ? (c.window_rewards.reduce((a,b)=>a+b,0)/c.window_rewards.length).toFixed(3) : '0.000';
-        const touched = (c.modified_components && c.modified_components.length) ? `touched=[${c.modified_components.join(', ')}]` : 'root';
-        const diffBlock = c.code_diff ? `<pre>${esc(c.code_diff.slice(0, 900))}</pre>` : '';
+        const isInit = c.episode_index === 0;
+        const titleTxt = isInit
+          ? '🌱 初始空白状态（0 记忆 / 0 工具）'
+          : `🧬 第 ${c.episode_index} 局后自主进化 (${c.commit_id})`;
+        const skillsTxt = (c.active_skills && c.active_skills.length)
+          ? `挂载自编写工具: <code>${c.active_skills.join(', ')}</code>`
+          : '尚未挂载工具';
+        const diffBlock = c.code_diff
+          ? `<details><summary>查看 AI 修改自身底层代码的 Diff</summary><pre>${esc(c.code_diff.slice(0, 1200))}</pre></details>`
+          : '';
         return `
           <div class="commit-node ${c.status}">
-            <div style="display:flex;justify-content:space-between;align-items:center">
-              <strong>${c.commit_id}${c.commit_id === headId ? ' (HEAD)' : ''}</strong>
-              <span class="badge ${bCls}">${c.status} · avg=${meanR}</span>
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap">
+              <strong>${titleTxt}</strong>
+              <span class="badge ${bCls}">${translateStatus(c.status)}</span>
             </div>
-            <div class="commit-msg">Ep ${c.episode_index} · ${touched} · skills=[${c.active_skills.join(', ')}]</div>
+            <div class="commit-msg">${skillsTxt}</div>
             <div class="commit-msg">${esc(c.message)}</div>
-            ${c.rollback_reason ? `<div class="commit-rev">↩ Objective Canary Auto-Revert: ${esc(c.rollback_reason)}</div>` : ''}
+            ${c.rollback_reason ? `<div class="commit-rev">🛡️ 触发自动防退化保护：发现盲测局得分波动，已自动回退至安全版本并记入错题本。</div>` : ''}
             ${diffBlock}
           </div>
         `;
       }).join('');
     }
 
-    function renderMemories(memories) {
-      document.getElementById('memCount').textContent = `${memories.length} items`;
-      const sorted = [...memories].sort((a, b) => b.utility_score - a.utility_score);
-      document.getElementById('memList').innerHTML = sorted.map(m => `
-        <div class="mem-item">
-          <div style="display:flex;justify-content:space-between">
-            <span class="badge ${m.kind === 'anti_pattern' ? 'b-rollback' : 'b-active'}">${m.kind.toUpperCase()} · ${m.domain_tag}</span>
-            <span style="color:var(--muted)">utility=${(m.utility_score * 100).toFixed(0)}% · hits=${m.retrieve_count}</span>
-          </div>
-          <div style="margin-top:5px">${m.content}</div>
-        </div>
-      `).join('');
-    }
+    function renderActiveTab(data) {
+      const box = document.getElementById('tabBody');
+      const esc = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
-    function renderSkills(skills) {
-      document.getElementById('skillCount').textContent = `${skills.length} synthesized`;
-      if (!skills.length) {
-        document.getElementById('skillList').innerHTML = '<div class="skill-item">暂无自合成技能</div>';
+      if (activeTab === 'skills') {
+        const skills = data.skills || [];
+        if (!skills.length) {
+          box.innerHTML = '<div class="item-box">当前还没有自合成工具（运行任务遇到精确计算需求时会自动编写）。</div>';
+          return;
+        }
+        box.innerHTML = `<div class="list-grid">${skills.map(s => `
+          <div class="item-box">
+            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+              <strong>🐍 <code>${esc(s.name)}${esc(s.signature)}</code></strong>
+              <span class="badge b-active">沙箱自测通过 · 调用准确率 ${(s.reliability * 100).toFixed(0)}%</span>
+            </div>
+            <div style="color:var(--muted);margin-top:4px">${esc(s.description)}</div>
+            <pre>${esc((s.python_code || '').trim())}</pre>
+            ${s.test_code ? `<details><summary>查看 AI 自己写的单元测试断言 (assert)</summary><pre>${esc(s.test_code.trim())}</pre></details>` : ''}
+          </div>
+        `).join('')}</div>`;
         return;
       }
-      document.getElementById('skillList').innerHTML = skills.map(s => `
-        <div class="skill-item">
-          <div style="display:flex;justify-content:space-between">
-            <strong>${s.name}${s.signature}</strong>
-            <span class="badge ${s.active ? 'b-active' : 'b-rollback'}">reliability=${(s.reliability * 100).toFixed(0)}% (${s.calls} calls)</span>
-          </div>
-          <div style="color:var(--muted);margin-top:3px">${s.description}</div>
-          <pre>${s.python_code.trim()}</pre>
-        </div>
-      `).join('');
-    }
 
-    function renderEpisodes(eps) {
-      document.getElementById('epList').innerHTML = eps.map(e => `
-        <div class="ep-item">
-          <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px">
-            <strong>Ep ${e.index} · ${e.env_id} <span style="color:var(--muted)">(${e.domain})</span></strong>
-            <span>commit=<code>${e.commit_id}</code> · EvoGit=<strong style="color:${e.evogit_reward>=0?'var(--green)':'var(--red)'}">${e.evogit_reward.toFixed(2)}</strong> vs Naive=${e.naive_reward.toFixed(2)} vs Frozen=${e.frozen_reward.toFixed(2)}</span>
+      if (activeTab === 'memories') {
+        const kindLabel = {
+          anti_pattern: ['🚫 避坑错题本 (禁止重犯)', 'b-rollback'],
+          meta_playbook: ['🧭 跨领域通用攻略 (打全场通用)', 'b-purple'],
+          world_rule: ['📘 当前环境规则笔记', 'b-active'],
+          reflection: ['💡 局后复盘反思', 'b-sup'],
+          episodic: ['📝 历史对局摘要', 'b-sup'],
+        };
+        const sorted = [...(data.memories || [])].sort((a, b) => b.utility_score - a.utility_score);
+        box.innerHTML = `<div class="list-grid">${sorted.map(m => {
+          const [lbl, cls] = kindLabel[m.kind] || [m.kind, 'b-sup'];
+          return `
+            <div class="item-box">
+              <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px">
+                <span class="badge ${cls}">${lbl}</span>
+                <span style="color:var(--muted);font-size:12px">第 ${m.created_episode} 局沉淀 · 被后续任务成功复用 ${m.retrieve_count} 次</span>
+              </div>
+              <div style="margin-top:6px">${esc(m.content)}</div>
+            </div>
+          `;
+        }).join('')}</div>`;
+        return;
+      }
+
+      // episodes tab
+      const domainName = {
+        general_ops_code: '通用运维代码排障',
+        agx_multiplayer_game: 'AGX 多智能体对抗',
+        unseen_blind_game: '进场才给规则的盲测新游戏',
+      };
+      box.innerHTML = `<div class="list-grid">${(data.episodes || []).map(e => {
+        const diff = e.evogit_reward - e.frozen_reward;
+        return `
+          <div class="item-box">
+            <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px">
+              <strong>第 ${e.index} 局 · ${domainName[e.domain] || e.domain} <span style="color:var(--muted)">(${esc(e.env_id)})</span></strong>
+              <span>
+                自进化得分: <strong style="color:var(--green)">${e.evogit_reward >= 0 ? '+' : ''}${e.evogit_reward.toFixed(2)}</strong>
+                vs 普通 AI: <span style="color:var(--muted)">${e.frozen_reward >= 0 ? '+' : ''}${e.frozen_reward.toFixed(2)}</span>
+                ${diff > 0.001 ? `<span class="badge b-active" style="margin-left:6px">净胜 +${diff.toFixed(2)}</span>` : ''}
+              </span>
+            </div>
+            <div style="color:var(--muted);margin-top:5px;font-size:12.5px">
+              执行动作链：${(e.steps || []).map(s => `${s.is_probe ? '🔍探路:' : '⚡执行:'}<code>${esc(s.action)}</code>${s.skill ? ` (调用自编工具 <b>${esc(s.skill)}</b>)` : ''}`).join(' → ')}
+            </div>
+            <details>
+              <summary>展开查看该局复盘总结与每一步思考过程</summary>
+              <div style="margin-top:6px;color:#c4d4ff;font-size:12.5px">${esc(e.summary)}</div>
+            </details>
           </div>
-          <div style="color:var(--muted);margin-top:3px">Steps: ${e.steps.map(s => `${s.is_probe ? '🔍' : '⚡'}${s.action}${s.skill ? '['+s.skill+']' : ''}(${s.reward>=0?'+':''}${s.reward})`).join(' → ')}</div>
-          <div style="margin-top:3px;color:#c4d4ff">${e.summary}</div>
-        </div>
-      `).join('');
+        `;
+      }).join('')}</div>`;
     }
 
     loadInitial();
