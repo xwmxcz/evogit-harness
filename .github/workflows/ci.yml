@@ -1,0 +1,28 @@
+name: EvoGit-Harness CI
+
+on:
+  push:
+    branches: ["main", "master"]
+  pull_request:
+
+jobs:
+  test-and-audit:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.10", "3.11", "3.12"]
+
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Install package in editable mode
+        run: pip install -e .
+      - name: Run unit and integration test suite
+        run: python -m unittest discover -s tests -v
+      - name: Run fairness compliance audit
+        run: evogit audit
+      - name: Run multi-scale Long-Horizon RSI ablation benchmark
+        run: evogit benchmark --provider simulated
