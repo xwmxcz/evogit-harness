@@ -1,5 +1,12 @@
-"""Multi-scale planning and cold-start exploration protocol."""
+"""Multi-scale planning, cold-start exploration, and durable long-horizon checkpointing."""
 
+from .checkpoint import CheckpointManager, LongHorizonCheckpoint, MilestoneItem
 from .planner import EpisodePlan, MultiScalePlanner
 
-__all__ = ["EpisodePlan", "MultiScalePlanner"]
+__all__ = [
+    "CheckpointManager",
+    "EpisodePlan",
+    "LongHorizonCheckpoint",
+    "MilestoneItem",
+    "MultiScalePlanner",
+]

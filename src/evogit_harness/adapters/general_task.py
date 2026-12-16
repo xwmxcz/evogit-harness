@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 from ..evolution.harness import StepOutcome
+from ..planner.checkpoint import LongHorizonCheckpoint
 from ..types import EnvironmentSpec
 from ..workspace.tools import WorkspacePermissions, WorkspaceToolset
 
@@ -46,6 +47,10 @@ class GeneralWorkspaceTaskSession:
         )
         self._verified_runs = 0
         self._step_errors = 0
+
+    def bind_checkpoint(self, ckpt: LongHorizonCheckpoint) -> None:
+        """Bind active episode checkpoint so agent milestone/finding tools persist seamlessly."""
+        self.toolset.checkpoint = ckpt
 
     def reset(self) -> tuple[str, list[str]]:
         self._verified_runs = 0

@@ -88,7 +88,7 @@ class UnattendedHarnessService:
         instruction = str(payload.get("instruction") or "")
         if not instruction.strip():
             raise ValueError("Field 'instruction' is required for /v1/tasks/dispatch.")
-        max_steps = max(2, min(30, int(payload.get("max_steps", 10))))
+        max_steps = max(2, min(60, int(payload.get("max_steps", 15))))
         seed_files: dict[str, str] = payload.get("files") if isinstance(payload.get("files"), dict) else {}
 
         with tempfile.TemporaryDirectory(prefix=f"evogit_{task_id}_") as tmp_dir:
@@ -111,6 +111,8 @@ class UnattendedHarnessService:
                     max_steps=max_steps,
                     enable_rsi=True,
                     enable_rollback=True,
+                    checkpoint_key=task_id,
+                    resume_from_checkpoint=bool(payload.get("resume", True)),
                 )
                 head_id = self.harness.version_tree.head_id
 

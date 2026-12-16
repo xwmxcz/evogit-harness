@@ -51,6 +51,7 @@ class ContextBudgetCompiler:
         current_episode: int,
         scorer_fn: Any = None,
         is_unseen_domain: bool = False,
+        scratchpad_text: str = "",
     ) -> CompiledContext:
         budget = max(512, policy.context_token_budget)
         query = f"{env_spec.domain} {env_spec.description} {subgoal} {observation[:400]}"
@@ -146,7 +147,16 @@ class ContextBudgetCompiler:
                 included_mem_ids.append(mem.memory_id)
                 used_tokens += cost
 
-        # 6. Rolling history compression: keep last 3 steps detailed, older steps as compact 1-line digest
+        # 6. Inject durable Long-Horizon Milestone & Findings Scratchpad before rolling step history
+        clean_scratch = ""
+        if scratchpad_text.strip():
+            cand_scratch = scratchpad_text.strip()[:1200]
+            sc_cost = estimate_tokens(cand_scratch)
+            if used_tokens + sc_cost <= int(budget * 0.94):
+                clean_scratch = cand_scratch
+                used_tokens += sc_cost
+
+        # 7. Rolling history compression: keep last 3 steps detailed, older steps as compact 1-line digest
         history_block = self._compress_history(history, remaining_tokens=max(80, budget - used_tokens))
         used_tokens += estimate_tokens(history_block)
 
@@ -155,6 +165,8 @@ class ContextBudgetCompiler:
             user_sections.append("## Verified Executable Skills\n" + "\n".join(skill_lines))
         if mem_lines:
             user_sections.append("## Distilled Memory & Guardrails\n" + "\n".join(mem_lines))
+        if clean_scratch:
+            user_sections.append("## Long-Horizon Milestone & Findings Scratchpad\n" + clean_scratch)
         if history_block:
             user_sections.append("## Trajectory History\n" + history_block)
 

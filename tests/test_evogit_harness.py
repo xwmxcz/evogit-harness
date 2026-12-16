@@ -416,6 +416,109 @@ class EvoGitHarnessTests(unittest.TestCase):
                 httpd.shutdown()
                 httpd.server_close()
 
+    def test_web_fetch_markdown_extraction_and_ssrf_guard(self) -> None:
+        import threading
+        from http.server import BaseHTTPRequestHandler, HTTPServer
+        from evogit_harness.workspace.research_tools import fetch_web_document, is_safe_public_url
+
+        # 1. SSRF Guard blocks loopback, cloud metadata IP, and file:// scheme by default
+        ok_meta, msg_meta = is_safe_public_url("http://169.254.169.254/latest/meta-data/")
+        self.assertFalse(ok_meta)
+        self.assertIn("SSRF", msg_meta)
+        ok_file, _ = is_safe_public_url("file:///etc/passwd")
+        self.assertFalse(ok_file)
+
+        # 2. Local HTML distillation test (with explicit test flag allow_private_network=True)
+        sample_html = (
+            "<html><head><title>RSI Spec</title><script>alert(1)</script></head>"
+            "<body><h2>Core Findings</h2><p>Accuracy reached 99.1%.</p>"
+            '<a href="/cite1">Citation One</a></body></html>'
+        )
+
+        class _DocHandler(BaseHTTPRequestHandler):
+            def do_GET(self):  # noqa: N802
+                body = sample_html.encode("utf-8")
+                self.send_response(200)
+                self.send_header("Content-Type", "text/html; charset=utf-8")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+            def log_message(self, fmt, *args):
+                return
+
+        srv = HTTPServer(("127.0.0.1", 0), _DocHandler)
+        p = srv.server_address[1]
+        t = threading.Thread(target=srv.serve_forever, daemon=True)
+        t.start()
+        try:
+            ok, md, meta = fetch_web_document(f"http://127.0.0.1:{p}/doc", allow_private_network=True)
+            self.assertTrue(ok)
+            self.assertIn("# RSI Spec", md)
+            self.assertIn("## Core Findings", md)
+            self.assertIn("Accuracy reached 99.1%.", md)
+            self.assertNotIn("alert(1)", md)
+            self.assertEqual(meta["links_count"], 1)
+        finally:
+            srv.shutdown()
+            srv.server_close()
+
+    def test_tabular_dataset_profiler_csv(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            csv_file = root / "metrics.csv"
+            csv_file.write_text("run_id,latency_ms,status\n1,12.5,ok\n2,18.0,ok\n3,,fail\n", encoding="utf-8")
+            tools = WorkspaceToolset(root)
+            res = tools.execute("inspect_dataset", {"rel_path": "metrics.csv", "sample_rows": 2})
+            self.assertTrue(res.ok)
+            self.assertIn("Rows Profiled: 3", res.output)
+            self.assertIn("latency_ms [numeric]: non_null=2/3", res.output)
+            self.assertIn("status [categorical/text]", res.output)
+
+    def test_long_horizon_checkpoint_pause_resume_and_scratchpad(self) -> None:
+        from benchmarks.environments import OpsPipelineRepairEnv
+
+        with tempfile.TemporaryDirectory() as tmp:
+            harness = EvoGitHarness(
+                backend=SimulatedScaleLLM("large"),
+                state_dir=Path(tmp) / "ckpt_state",
+            )
+            env1 = OpsPipelineRepairEnv(7)
+            # Run only first 2 steps, then simulate mid-task interruption!
+            partial = harness.run_episode(
+                env1,
+                max_steps=6,
+                checkpoint_key="ops_long_07",
+                interrupt_after_steps=2,
+            )
+            self.assertEqual(len(partial.steps), 2)
+            self.assertFalse(partial.success)
+
+            loaded = harness.checkpoints.load("ops_long_07")
+            self.assertIsNotNone(loaded)
+            self.assertFalse(loaded.completed)
+            self.assertEqual(loaded.next_step_index, 2)
+            loaded.update_milestone("m1", "Inspect logs & dry-run", "done")
+            loaded.record_finding("target_formula", "(expected*31 + observed*17) % 997")
+            harness.checkpoints.save("ops_long_07", loaded)
+
+            # Replay state onto fresh env instance and resume seamlessly from step 2 -> completion!
+            env2 = OpsPipelineRepairEnv(7)
+            env2.reset()
+            for prev_step in partial.steps:
+                env2.step(prev_step.action, prev_step.action_args)
+
+            resumed = harness.run_episode(
+                env2,
+                max_steps=6,
+                checkpoint_key="ops_long_07",
+                resume_from_checkpoint=True,
+            )
+            self.assertGreater(len(resumed.steps), 2)
+            self.assertEqual([s.step_index for s in resumed.steps[:3]], [0, 1, 2])
+            self.assertTrue(resumed.success)
+            self.assertTrue(harness.checkpoints.load("ops_long_07").completed)
+
     def test_workspace_toolset_safety_and_diff(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

@@ -15,6 +15,9 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from ..planner.checkpoint import LongHorizonCheckpoint
+from .research_tools import fetch_web_document, profile_tabular_dataset, search_public_knowledge
+
 SKIP_DIRS = frozenset(
     {
         ".git",
@@ -33,10 +36,12 @@ SKIP_DIRS = frozenset(
 
 @dataclass
 class WorkspacePermissions:
-    """User-controlled safety gates exposed in the Desktop App sidebar."""
+    """Safety gates for unattended General Long-Horizon Task execution."""
 
     allow_write: bool = True
     allow_shell: bool = True
+    allow_network: bool = True
+    allow_private_network: bool = False
     command_timeout_sec: float = 20.0
 
 
@@ -59,9 +64,11 @@ class WorkspaceToolset:
         self,
         workspace_root: Path,
         permissions: WorkspacePermissions | None = None,
+        checkpoint: LongHorizonCheckpoint | None = None,
     ) -> None:
         self.workspace_root = workspace_root.resolve()
         self.permissions = permissions or WorkspacePermissions()
+        self.checkpoint = checkpoint
 
     @staticmethod
     def tool_schemas_prompt(permissions: WorkspacePermissions) -> str:
@@ -69,7 +76,17 @@ class WorkspaceToolset:
             "- list_files: {\"rel_path\": \".\", \"max_depth\": 2} -> List workspace directory tree.",
             "- read_file: {\"rel_path\": \"path/to/file\", \"start_line\": 1, \"end_line\": 160} -> Read file with line numbers.",
             "- grep_search: {\"pattern\": \"regex\", \"rel_path\": \".\"} -> Search text across workspace files.",
+            "- inspect_dataset: {\"rel_path\": \"data.csv\", \"sample_rows\": 5} -> Profile CSV/TSV/JSON/JSONL schema, nulls & numeric stats.",
+            "- update_plan_checkpoint: {\"milestone_id\": \"m1\", \"title\": \"...\", \"status\": \"in_progress|done|blocked\", \"note\": \"...\"} -> Track multi-step subgoals.",
+            "- record_finding: {\"key\": \"metric_or_citation\", \"value\": \"verified fact\"} -> Pin critical finding against long-horizon context folding.",
         ]
+        if permissions.allow_network:
+            lines.extend(
+                [
+                    "- web_search: {\"query\": \"keywords\", \"max_results\": 5} -> Search public technical & encyclopedia knowledge.",
+                    "- web_fetch: {\"url\": \"https://...\", \"max_chars\": 5000, \"char_offset\": 0} -> Fetch & convert web page / JSON doc to clean Markdown.",
+                ]
+            )
         if permissions.allow_write:
             lines.extend(
                 [
@@ -84,7 +101,18 @@ class WorkspaceToolset:
         return "\n".join(lines)
 
     def available_tool_names(self) -> list[str]:
-        names = ["list_files", "read_file", "grep_search", "run_python", "finish_task"]
+        names = [
+            "list_files",
+            "read_file",
+            "grep_search",
+            "inspect_dataset",
+            "update_plan_checkpoint",
+            "record_finding",
+            "run_python",
+            "finish_task",
+        ]
+        if self.permissions.allow_network:
+            names.extend(["web_search", "web_fetch"])
         if self.permissions.allow_write:
             names.extend(["write_file", "edit_file"])
         if self.permissions.allow_shell:
@@ -109,6 +137,48 @@ class WorkspaceToolset:
                     pattern=str(args.get("pattern", "")),
                     rel_path=str(args.get("rel_path", ".")),
                 )
+            if tool_name == "inspect_dataset":
+                target = self.resolve_safe_path(str(args.get("rel_path", "")))
+                ok, out, meta = profile_tabular_dataset(
+                    target, sample_rows=int(args.get("sample_rows", 5))
+                )
+                return ToolExecutionResult(ok, "inspect_dataset", out, metadata=meta)
+            if tool_name == "web_search":
+                if not self.permissions.allow_network:
+                    return ToolExecutionResult(False, "web_search", "Network access is disabled in permissions.")
+                ok, out, meta = search_public_knowledge(
+                    str(args.get("query", "")),
+                    max_results=int(args.get("max_results", 5)),
+                )
+                return ToolExecutionResult(ok, "web_search", out, metadata=meta)
+            if tool_name == "web_fetch":
+                if not self.permissions.allow_network:
+                    return ToolExecutionResult(False, "web_fetch", "Network access is disabled in permissions.")
+                ok, out, meta = fetch_web_document(
+                    str(args.get("url", "")),
+                    max_chars=int(args.get("max_chars", 5000)),
+                    char_offset=int(args.get("char_offset", 0)),
+                    allow_private_network=self.permissions.allow_private_network,
+                )
+                return ToolExecutionResult(ok, "web_fetch", out, metadata=meta)
+            if tool_name == "update_plan_checkpoint":
+                if self.checkpoint is None:
+                    self.checkpoint = LongHorizonCheckpoint(episode_id="adhoc", env_id="workspace", domain="general")
+                self.checkpoint.update_milestone(
+                    milestone_id=str(args.get("milestone_id", "")),
+                    title=str(args.get("title", "")),
+                    status=str(args.get("status", "in_progress")),
+                    note=str(args.get("note", "")),
+                )
+                return ToolExecutionResult(True, "update_plan_checkpoint", self.checkpoint.format_scratchpad())
+            if tool_name == "record_finding":
+                if self.checkpoint is None:
+                    self.checkpoint = LongHorizonCheckpoint(episode_id="adhoc", env_id="workspace", domain="general")
+                self.checkpoint.record_finding(
+                    key=str(args.get("key", "")),
+                    value=str(args.get("value", "")),
+                )
+                return ToolExecutionResult(True, "record_finding", self.checkpoint.format_scratchpad())
             if tool_name == "write_file":
                 return self.write_file(
                     rel_path=str(args.get("rel_path", "")),

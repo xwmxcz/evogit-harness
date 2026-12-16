@@ -156,7 +156,11 @@ o c000_6c615b [parent=root | SUPERSEDED] ep=0 mean_reward=1.300 n=1 skills=0 tou
 * `app.py` — 魔搭创空间（ModelScope Studio）标准无人值守服务启动入口
 * `src/evogit_harness/` — 核心通用 RSI Agent 框架源码（初始状态 100% 空白可审计）
   * `evolution/meta_components.py` — 可由 Agent 自主改写热替换的三大 Python 元模块（`memory_scorer`、`action_strategy`、`reflection_workflow`）与契约校验器
-  * `evolution/version_tree.py` — 类 Git 版本树、统一代码 Diff 生成与纯客观金丝雀自动回滚内核
+  * `evolution/version_tree.py` — 达尔文多分支 UCB1 进化树、统一代码 Diff 生成与领域自适应金丝雀自动回滚内核
+  * `evolution/replay_gate.py` & `intrinsic_critic.py` — 上线前历史切片离线回放门禁与无外部给分内在验证器
+  * `memory/embeddings.py` & `sleep_consolidator.py` — 128 维跨界概念语义向量混合检索与周期性睡眠记忆重构器
+  * `workspace/tools.py` & `research_tools.py` — 完整覆盖 5 类通用长程任务的工具链（代码手术式编辑 Diff、SSRF 安全防护联网搜索 `web_search` 与网页 Markdown 提炼 `web_fetch`、大数据表零爆窗统计画像 `inspect_dataset`、Python/Shell 自动化运维）
+  * `planner/checkpoint.py` — 面向 20～60 步超长任务的里程碑账本、关键调研结论钉选与中断后第 `K` 步无缝断点续跑（`CheckpointManager`）
   * `server/service.py` — 无人值守通用任务与 AGX 游戏统一 HTTP 调度与审计导出服务
   * `adapters/` — `GeneralWorkspaceTaskSession`（通用长程任务隔离执行器）与 `AGXGymSession`（`ga_env` 动态 `action_mask` 适配器）
 * `docs/DESIGN.md` — [完整机制设计说明书](docs/DESIGN.md)

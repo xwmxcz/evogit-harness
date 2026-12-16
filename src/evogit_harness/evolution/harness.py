@@ -21,6 +21,7 @@ from ..llm.scale_adapter import CalibrationReport, ScaleAwareAdapter
 from ..memory.context_compiler import ContextBudgetCompiler
 from ..memory.sleep_consolidator import SleepConsolidationReport, SleepMemoryConsolidator
 from ..memory.store import HierarchicalMemoryStore
+from ..planner.checkpoint import CheckpointManager, LongHorizonCheckpoint
 from ..planner.planner import MultiScalePlanner
 from ..skills.library import SelfGrowingSkillLibrary
 from ..types import (
@@ -109,6 +110,8 @@ class EvoGitHarness:
         self.intrinsic_critic = IntrinsicTrajectoryCritic()
         self.replay_gate = OfflineReplayRegressionGate(storage_path=replay_path)
         self.sleep_consolidator = SleepMemoryConsolidator(sleep_interval=sleep_interval)
+        ckpt_dir = self.state_dir / "checkpoints" if self.state_dir else None
+        self.checkpoints = CheckpointManager(checkpoint_dir=ckpt_dir)
 
         self._domain_episodes: Counter[str] = Counter()
         self._recent_traces: list[EpisodeTrace] = []
@@ -142,20 +145,33 @@ class EvoGitHarness:
         enable_rsi: bool = True,
         enable_rollback: bool = True,
         unlabeled_reward: bool = False,
+        checkpoint_key: str | None = None,
+        resume_from_checkpoint: bool = True,
+        interrupt_after_steps: int | None = None,
     ) -> EpisodeTrace:
-        """Execute one unattended task or AGX match and run multi-branch RSI evolution.
+        """Execute one unattended task or AGX match with durable long-horizon checkpointing.
 
-        When `unlabeled_reward=True` (simulating closed-season tasks that withhold immediate
-        ground-truth scores), `IntrinsicTrajectoryCritic` drives credit assignment and Canary
-        auto-rollback autonomously without looking at external rewards!
+        - If `checkpoint_key` is provided and an incomplete checkpoint exists on disk,
+          execution resumes seamlessly from `ckpt.next_step_index` without losing steps,
+          milestones, or pinned research findings.
+        - `interrupt_after_steps` supports deterministic fault-tolerance testing of mid-run
+          container restarts.
         """
-        self.episode_counter += 1
-        ep_idx = self.episode_counter
-        self._domain_episodes[env.spec.domain] += 1
         t0 = time.perf_counter()
+        existing_ckpt = (
+            self.checkpoints.load(checkpoint_key)
+            if (checkpoint_key and resume_from_checkpoint)
+            else None
+        )
+        resuming = existing_ckpt is not None and not existing_ckpt.completed
+
+        if not resuming:
+            self.episode_counter += 1
+            self._domain_episodes[env.spec.domain] += 1
+        ep_idx = max(1, self.episode_counter)
 
         # 0. Select active evolutionary branch via UCB1 and sync its skills & meta-code!
-        if enable_rsi:
+        if enable_rsi and not resuming:
             selected_branch = self.version_tree.select_branch_ucb()
             self.skills.sync_active_set(selected_branch.active_skills)
             self.meta_runtime.activate_snapshot(self.version_tree.current_meta_code())
@@ -165,19 +181,49 @@ class EvoGitHarness:
         known_world_rules = self.memory.count_by_kind(MemoryKind.WORLD_RULE, domain_tag=env.spec.domain)
         is_unseen_domain = known_world_rules == 0
 
-        obs, legal_actions = env.reset()
-        if not legal_actions:
-            legal_actions = list(env.spec.available_actions)
+        if resuming and existing_ckpt is not None:
+            ckpt = existing_ckpt
+            env.reset()  # Ensure underlying session handles are initialized
+            obs = ckpt.last_observation
+            legal_actions = list(ckpt.legal_actions) or list(env.spec.available_actions)
+            steps = list(ckpt.steps)
+            used_memory_ids = set(ckpt.used_memory_ids)
+            tried_actions = list(ckpt.tried_actions)
+            total_reward = ckpt.total_reward
+            malformed_count = ckpt.malformed_outputs
+            tool_errors = ckpt.tool_errors
+            episode_success = ckpt.episode_success
+            start_step = ckpt.next_step_index
+        else:
+            obs, legal_actions = env.reset()
+            if not legal_actions:
+                legal_actions = list(env.spec.available_actions)
+            ckpt = LongHorizonCheckpoint(
+                episode_id=f"ep_{ep_idx:04d}_{env.spec.env_id}",
+                env_id=env.spec.env_id,
+                domain=env.spec.domain,
+                next_step_index=0,
+                last_observation=obs,
+                legal_actions=list(legal_actions),
+            )
+            steps = []
+            used_memory_ids = set()
+            tried_actions = []
+            total_reward = 0.0
+            malformed_count = 0
+            tool_errors = 0
+            episode_success = False
+            start_step = 0
 
-        steps: list[ActionStep] = []
-        used_memory_ids: set[str] = set()
-        tried_actions: list[str] = []
-        total_reward = 0.0
-        malformed_count = 0
-        tool_errors = 0
-        episode_success = False
+        if hasattr(env, "bind_checkpoint"):
+            env.bind_checkpoint(ckpt)
 
-        for step_idx in range(max_steps):
+        interrupted = False
+        for step_idx in range(start_step, max_steps):
+            if interrupt_after_steps is not None and (step_idx - start_step) >= interrupt_after_steps:
+                interrupted = True
+                break
+
             base_subgoal, _ = plan.subgoal_for_step(step_idx, max_steps)
 
             try:
@@ -211,6 +257,7 @@ class EvoGitHarness:
                 current_episode=ep_idx,
                 scorer_fn=self.meta_runtime.score_memory,
                 is_unseen_domain=is_unseen_domain,
+                scratchpad_text=ckpt.format_scratchpad(),
             )
             used_memory_ids.update(compiled.retrieved_memory_ids)
 
@@ -254,12 +301,28 @@ class EvoGitHarness:
             obs = outcome.observation
             if outcome.legal_actions:
                 legal_actions = outcome.legal_actions
+
+            # Persist durable step checkpoint atomically!
+            ckpt.next_step_index = step_idx + 1
+            ckpt.last_observation = obs
+            ckpt.legal_actions = list(legal_actions)
+            ckpt.total_reward = round(total_reward, 4)
+            ckpt.malformed_outputs = malformed_count
+            ckpt.tool_errors = tool_errors
+            ckpt.episode_success = episode_success
+            ckpt.completed = bool(outcome.done)
+            ckpt.tried_actions = list(tried_actions)
+            ckpt.used_memory_ids = sorted(used_memory_ids)
+            ckpt.steps = list(steps)
+            if checkpoint_key:
+                self.checkpoints.save(checkpoint_key, ckpt)
+
             if outcome.done:
                 break
 
         elapsed = time.perf_counter() - t0
         trace = EpisodeTrace(
-            episode_id=f"ep_{ep_idx:04d}_{env.spec.env_id}",
+            episode_id=ckpt.episode_id,
             env_spec=env.spec,
             commit_id=self.version_tree.head_id,
             model_tier=self.model_tier,
@@ -270,6 +333,13 @@ class EvoGitHarness:
             tool_errors=tool_errors,
             elapsed_sec=round(elapsed, 4),
         )
+
+        if interrupted:
+            trace.summary = f"Paused at checkpoint step {ckpt.next_step_index} (ready to resume)."
+            return trace
+        ckpt.completed = True
+        if checkpoint_key:
+            self.checkpoints.save(checkpoint_key, ckpt)
 
         # Evaluate via Intrinsic Self-Critic when external reward is withheld!
         intrinsic_eval = self.intrinsic_critic.evaluate(trace)
