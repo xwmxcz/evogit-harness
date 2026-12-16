@@ -502,12 +502,8 @@ class EvoGitHarnessTests(unittest.TestCase):
             loaded.record_finding("target_formula", "(expected*31 + observed*17) % 997")
             harness.checkpoints.save("ops_long_07", loaded)
 
-            # Replay state onto fresh env instance and resume seamlessly from step 2 -> completion!
+            # Fresh env instance automatically fast-forwards deterministic steps & resumes at step 2 -> completion!
             env2 = OpsPipelineRepairEnv(7)
-            env2.reset()
-            for prev_step in partial.steps:
-                env2.step(prev_step.action, prev_step.action_args)
-
             resumed = harness.run_episode(
                 env2,
                 max_steps=6,

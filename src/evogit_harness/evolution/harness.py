@@ -183,7 +183,10 @@ class EvoGitHarness:
 
         if resuming and existing_ckpt is not None:
             ckpt = existing_ckpt
-            env.reset()  # Ensure underlying session handles are initialized
+            if not hasattr(env, "workspace_dir"):
+                env.reset()
+                for prev_s in ckpt.steps:
+                    env.step(prev_s.action, prev_s.action_args)
             obs = ckpt.last_observation
             legal_actions = list(ckpt.legal_actions) or list(env.spec.available_actions)
             steps = list(ckpt.steps)
