@@ -528,6 +528,150 @@ class EvoGitHarnessTests(unittest.TestCase):
             self.assertTrue(w_res.ok)
             self.assertIn("+def greet():", w_res.diff)
 
+    def test_agx_preflight_validator_js_and_python_constraints(self) -> None:
+        from evogit_harness.agx.validator import AGXLocalPreFlightValidator
+
+        val = AGXLocalPreFlightValidator()
+
+        # 1. JS Tank valid vs illegal extra key
+        ok_tank = val.validate("tank", "function act(obs) { return { commands: ['move_n', 'fire'] }; }")
+        self.assertTrue(ok_tank.ok, ok_tank.errors)
+        bad_tank = val.validate("tank", "function act(obs) { return { commands: [], cheat: 1 }; }")
+        self.assertFalse(bad_tank.ok)
+        self.assertTrue(any("disallowed keys" in e for e in bad_tank.errors))
+
+        # 2. JS Poker duplicate sparring: Tight-Aggressive bot beats always-fold baseline
+        tag_poker = """
+        function act(view) {
+          const c0 = view.me.cards[0][0], c1 = view.me.cards[1][0];
+          const ranks = '23456789TJQKA';
+          const hi = Math.max(ranks.indexOf(c0), ranks.indexOf(c1));
+          const pair = c0 === c1;
+          if ((pair || hi >= 10) && view.canRaise) return { type: view.legal.includes('bet') ? 'bet' : 'raise', to: view.minRaiseTo };
+          if (view.toCall === 0) return { type: 'check' };
+          return hi >= 8 ? { type: 'call' } : { type: 'fold' };
+        }
+        """
+        fold_poker = "function act(view) { return { type: view.toCall > 0 ? 'fold' : 'check' }; }"
+        self.assertTrue(val.validate("poker", tag_poker).ok)
+        spar = val.spar_poker_duplicate(tag_poker, fold_poker, duplicate_deals=16)
+        self.assertTrue(spar["ok"], spar)
+        self.assertGreater(spar["net_chips"], 0)
+
+        # 3. Python Kitchen 2,736-byte cap & `act` requires `target`
+        ok_kit = val.validate("kitchen", "def act(obs):\n    return {'move': [1, 0], 'act': 'interact', 'target': [2, 1]}\n")
+        self.assertTrue(ok_kit.ok, ok_kit.errors)
+        no_tgt = val.validate("kitchen", "def act(obs):\n    return {'act': 'interact'}\n")
+        self.assertFalse(no_tgt.ok)
+        big_kit = val.validate("kitchen", "def act(obs):\n    return {'move': [1] * 1500}\n")
+        self.assertFalse(big_kit.ok)
+        self.assertTrue(any("2736B" in e for e in big_kit.errors))
+
+        # 4. Python Racing requires `design.json` + banned network import check
+        no_design = val.validate("racing", "def act(obs):\n    return {'throttle': 0.9, 'brake': 0.0, 'steer': 0.0}\n")
+        self.assertFalse(no_design.ok)
+        ok_race = val.validate(
+            "racing",
+            "def act(obs):\n    return {'throttle': 0.9, 'brake': 0.0, 'steer': 0.0}\n",
+            extra_files={"design.json": '{"design": {"wing_angle": 0.4}}'},
+        )
+        self.assertTrue(ok_race.ok, ok_race.errors)
+
+        banned = val.validate("mcai", "import urllib.request\ndef act(obs):\n    return {}\n")
+        self.assertFalse(banned.ok)
+        self.assertTrue(any("Banned AGX Python import" in e for e in banned.errors))
+
+    def test_agx_ndjson_telemetry_and_bundle_packaging(self) -> None:
+        import io
+        import zipfile
+        from evogit_harness.agx.client import AGXArenaClient
+
+        ndjson = "\n".join(
+            [
+                '{"type": "metadata", "game_id": "mcai", "seat": 2}',
+                '{"type": "decision", "action": {"macro": "collect"}, "applied_action": {"macro": "collect"}, "fault": null}',
+                '{"type": "decision", "action": {"bad": 1}, "applied_action": {}, "fault": "TIMEOUT_20MS"}',
+                '{"type": "outcome", "rank": 1, "score": 88.5}',
+            ]
+        )
+        digest = AGXArenaClient.parse_training_ndjson(ndjson, job_id="job_42")
+        self.assertEqual(digest.game_id, "mcai")
+        self.assertEqual(digest.seat, 2)
+        self.assertEqual(digest.total_decisions, 2)
+        self.assertEqual(digest.fault_count, 1)
+        self.assertEqual(digest.fault_samples, ["TIMEOUT_20MS"])
+        self.assertEqual(digest.rank, 1)
+        self.assertEqual(digest.score, 88.5)
+
+        raw_zip = AGXArenaClient.build_python_bundle_zip(
+            "def act(obs):\n    return {'throttle': 1.0, 'brake': 0.0, 'steer': 0.0}\n",
+            extra_files={"design.json": '{"design": {}}'},
+        )
+        with zipfile.ZipFile(io.BytesIO(raw_zip), "r") as zf:
+            self.assertEqual(sorted(zf.namelist()), ["agent.py", "design.json"])
+
+    def test_agx_bot_evolution_runner_with_auto_repair_and_shared_memory(self) -> None:
+        import json
+        from evogit_harness.agx.client import AGXGameProfile
+        from evogit_harness.agx.evolver import AGXBotEvolutionRunner
+        from evogit_harness.llm.client import LLMResponse
+
+        class _MockAGXSynthesizerLLM:
+            model_name = "mock-agx-evolver"
+
+            def __init__(self) -> None:
+                self.calls = 0
+
+            def complete(self, messages, *, temperature=0.2, max_tokens=1024, json_mode=False):
+                usr = messages[-1]["content"] if messages else ""
+                if "Sort [9, 2, 7, 2, 5]" in usr:
+                    return LLMResponse(content='{"items": [2, 5, 7, 9], "count": 4}', model_name=self.model_name)
+                if "Start x=3. Step A: x = x * 4 - 2" in usr:
+                    return LLMResponse(content='{"final_x": 8, "invariant_holds": true}', model_name=self.model_name)
+                self.calls += 1
+                # First synthesis intentionally emits an extra illegal key to trigger Pre-Flight Self-Repair!
+                if "Pre-Flight Errors" not in usr:
+                    return LLMResponse(
+                        content=json.dumps(
+                            {
+                                "rationale": "Initial draft with accidental extra key",
+                                "world_rule": "BedWars act() CPU budget is strictly <=20ms.",
+                                "meta_playbook": "Pre-validate schema contracts locally before consuming quota.",
+                                "code": "import socket\ndef act(obs):\n    return {'macro': 'collect'}\n",
+                            }
+                        ),
+                        model_name=self.model_name,
+                    )
+                return LLMResponse(
+                    content=json.dumps(
+                        {
+                            "rationale": "Removed banned socket import and used fast macro heuristic.",
+                            "code": "def act(obs):\n    return {'task': {'kind': 'collect'}}\n",
+                        }
+                    ),
+                    model_name=self.model_name,
+                )
+
+        with tempfile.TemporaryDirectory() as tmp:
+            harness = EvoGitHarness(backend=_MockAGXSynthesizerLLM(), state_dir=Path(tmp) / "state")
+            runner = AGXBotEvolutionRunner(harness=harness)
+            profile = AGXGameProfile(
+                game_id="mcai",
+                title="起床战争",
+                language="python",
+                rules_version="rsi-mcai-1.0",
+                participant_count=4,
+                rules_markdown="# BedWars\nReturn macro or control dict within 20ms.",
+                example_code="def act(obs):\n    return {}\n",
+                competition_id="11466c0a-1bc8-5033-b8d1-93b67b4dd02a",
+            )
+            res = runner.evolve_game("mcai", rounds=1, profile_override=profile)
+            self.assertTrue(res.preflight_ok)
+            self.assertEqual(res.promoted_generation, 1)
+            self.assertTrue(Path(res.saved_bot_path).exists())
+            self.assertTrue(Path(res.saved_bundle_zip).exists())
+            self.assertGreaterEqual(len(harness.memory), 2)
+
 
 if __name__ == "__main__":
     unittest.main()

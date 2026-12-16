@@ -74,16 +74,20 @@ flowchart TD
 # 1. 安装（开发模式）
 pip install -e .
 
-# 2. 运行全套 11 项单元与无人值守集成测试
+# 2. 运行全套 21 项单元、AGX 7 游戏预检与无人值守集成测试
 python -m unittest discover -s tests -v
 
 # 3. 运行公平性合规审计（校验初始记忆=0、初始技能=0、元模块为洁净领域无关基线）
 evogit audit
 
-# 4. 一键复现小/中/大三尺寸模型 12 轮跨领域 + 代码级自修改与自动回退消融实验
+# 4. 直连 https://agx.cool/api/v1 拉取全部 7 款公开赛游戏规范并做本地沙箱预检 / 真实模型自主进化
+evogit agx --game all --preflight-only
+evogit agx --game poker,mcai,kitchen --rounds 2 --model Qwen/Qwen4-35B-A3B
+
+# 5. 一键复现小/中/大三尺寸模型 12 轮跨领域 + 代码级自修改与自动回退消融实验
 evogit benchmark --provider simulated
 
-# 5. 启动魔搭创空间 / Agent 智能工坊无人值守服务端 & 只读进化监控台（默认 0.0.0.0:7860）
+# 6. 启动魔搭创空间 / Agent 智能工坊无人值守服务端 & 只读进化监控台（默认 0.0.0.0:7860）
 python app.py
 # 或：evogit serve --host 0.0.0.0 --port 7860
 ```
@@ -92,8 +96,9 @@ python app.py
 
 * `GET /health` — 服务就绪状态、探针标定的模型档位（`small`/`medium`/`large`）、当前 `HEAD` Commit 与活跃技能列表
 * `POST /v1/tasks/dispatch` — 接收平台下发的通用长程任务（代码工程、检索调研、数据分析、自动化运维、多步规划），在隔离沙箱内无人干预执行并自主复盘进化
-* `POST /v1/games/episode` — 接收 AGX 多智能体游戏对局观测与反馈，**与通用任务共用同一份持久化记忆与进化树**
-* `GET /v1/evolution/audit` — 导出完整可读的记忆库、复盘记录、自合成技能及 **Agent 改写自身元模块的 `git diff`** 供阶段检查与主观评审
+* `POST /v1/games/episode` — 接收多步交互式多智能体游戏对局观测与反馈，**与通用任务共用同一份持久化记忆与进化树**
+* `POST /v1/agx/evolve` & `GET /v1/agx/games` — 直连 **`https://agx.cool/api/v1`** 动态拉取 7 款公开赛游戏（`tank`、`poker`、`fps`、`kitchen`、`rts`、`racing`、`mcai`）及**未知盲测新游戏**的实时 `rules_markdown` 与官方 QuickJS / Python ZIP 模板，自主合成策略代码、执行本地隔离子进程延迟/Schema/字节红线 Pre-Flight 与同牌复式对弈（Duplicate Sparring），并支持凭 `AGX_API_KEY` 在线提交及拉取 `training.jsonl` 故障轨迹闭环进化
+* `GET /v1/evolution/audit` — 导出完整可读的记忆库、复盘记录、自合成技能、AGX 进化 Bot 及 **Agent 改写自身元模块的 `git diff`** 供阶段检查与主观评审
 * `GET /` — **只读可观测监控面板（Read-Only RSI Observatory）**，直观查看演化曲线、回退记录与代码 Diff
 
 ### 接入魔搭 API-Inference 真实开源模型与 AGX（`HKUDS/Game-Anything`）
@@ -114,7 +119,8 @@ python app.py
 除离线三尺寸模拟器外，本框架已在魔搭官方 `https://api-inference.modelscope.cn/v1` 上使用真实冻结开源模型 **`Qwen/Qwen4-35B-A3B`** 完成端到端跨领域无人值守实测（结果详见 [`benchmarks/results/live_qwen4_benchmark.json`](benchmarks/results/live_qwen4_benchmark.json)）：
 * **真实探针标定**：`ScaleAwareAdapter` 自动将 `Qwen/Qwen4-35B-A3B` 标定为 `large` 档位；
 * **自主合成通过单元测试的 Python 技能**：在零人工提示下，模型自主编写并通过 AST + 子进程沙箱断言验证注册了 `compute_patch_token`、`compute_strike_readiness`、`compute_discharge_readiness` 3 个可复用技能；
-* **同类任务后段相对前段显著提升**：在需要精确 `mod 997` 校验码计算的运维排障流中，框架从初始未编译技能时的 `0.450`（`c000`）跃升至编译并调用 `compute_patch_token` 后的 **`+1.280`**（`c001`，超越无 RSI 冻结基线的 `+1.065`），并在**未公开规则盲测新游戏**中取得 **`100.0%` 胜率**。
+* **同类任务后段相对前段显著提升**：在需要精确 `mod 997` 校验码计算的运维排障流中，框架从初始未编译技能时的 `0.450`（`c000`）跃升至编译并调用 `compute_patch_token` 后的 **`+1.280`**（`c001`，超越无 RSI 冻结基线的 `+1.065`），并在 6 轮真实赛季（[`benchmarks/results/live_qwen4_season_curve.json`](benchmarks/results/live_qwen4_season_curve.json)）中取得均值 **`+0.773` vs 冻结基线 `+0.598`（`+29.3%`）**；
+* **真实 `https://agx.cool/api/v1` 7 款公开赛全量打通与实盘对抗**：`AGXArenaClient` + `AGXLocalPreFlightValidator` 已对线上全部 7 款游戏（`tank` `rsi-tank-3.1`、`poker` `rsi-poker-4.1`、`fps` `rsi-fps-5.5` `<=50ms`、`kitchen` `rsi-kitchen-3.3` `<=2,736B`、`rts` `rsi-rts-3.4`、`racing` `rsi-racing-4.4` `design.json`、`mcai` `<=20ms`，见 [`benchmarks/results/live_agx_preflight_7games.json`](benchmarks/results/live_agx_preflight_7games.json)）完成 **7/7 实盘预检通过**；使用冻结 `Qwen/Qwen4-35B-A3B` 共享同一记忆进化出的德扑 QuickJS Bot 在 48 手同牌复式对弈（Duplicate NLHE Sparring）中净胜 `agx.cool` 官方紧凶基准 **`+450` 筹码（`+9.4 BB/100`，单步 `0.30ms`）** 并自动拦截次轮劣化变异（见 [`benchmarks/results/live_agx_qwen4_poker_sparring.json`](benchmarks/results/live_agx_qwen4_poker_sparring.json)），同时在 `mcai`（单步 `0.01ms << 20ms`）与 `kitchen`（`18B << 2,736B`）上自主生成合规上传 `.zip` 包。
 
 ---
 

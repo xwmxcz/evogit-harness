@@ -25,6 +25,8 @@ from typing import Any
 
 from ..adapters.agx_gym import CallableTaskSession
 from ..adapters.general_task import GeneralWorkspaceTaskSession
+from ..agx.client import AGXArenaClient, AGX_KNOWN_GAMES
+from ..agx.evolver import AGXBotEvolutionRunner
 from ..evolution.harness import EvoGitHarness, StepOutcome
 from ..llm.client import LLMBackend, LLMResponse, OpenAICompatibleClient
 from ..types import EnvironmentSpec
@@ -67,6 +69,7 @@ class UnattendedHarnessService:
         self._lock = threading.RLock()
         self.harness = EvoGitHarness(backend=backend, state_dir=self.state_dir)
         self.dispatch_history: list[dict[str, Any]] = []
+        self.agx_history: list[dict[str, Any]] = []
 
     def health(self) -> dict[str, Any]:
         with self._lock:
@@ -193,6 +196,51 @@ class UnattendedHarnessService:
         self.dispatch_history.append(record)
         return record
 
+    def evolve_agx_game(self, payload: dict[str, Any]) -> dict[str, Any]:
+        """Autonomously pull live `agx.cool` rules/templates, evolve & pre-flight validate an AGX bot sharing `self.harness` memory."""
+        game_id = str(payload.get("game_id") or "").strip()
+        if not game_id:
+            raise ValueError("Field 'game_id' is required (e.g. 'poker', 'tank', 'fps', 'kitchen', 'rts', 'racing', 'mcai').")
+        rounds = max(1, min(5, int(payload.get("rounds", 1))))
+        submit_online = bool(payload.get("submit_online", False))
+        agx_key = str(payload.get("agx_api_key") or os.environ.get("AGX_API_KEY") or "").strip() or None
+
+        client = AGXArenaClient(api_key=agx_key)
+        prior_telemetry = None
+        raw_ndjson = str(payload.get("training_ndjson") or "").strip()
+        if raw_ndjson:
+            prior_telemetry = client.parse_training_ndjson(raw_ndjson, game_id=game_id)
+
+        with self._lock:
+            runner = AGXBotEvolutionRunner(
+                harness=self.harness,
+                client=client,
+                artifact_dir=self.state_dir / "agx_bots",
+            )
+            res = runner.evolve_game(
+                game_id,
+                rounds=rounds,
+                submit_online=submit_online,
+                prior_telemetry=prior_telemetry,
+            )
+            out = res.to_dict()
+            out["head_commit"] = self.harness.version_tree.head_id
+            out["shared_memory_items"] = len(self.harness.memory)
+            self.agx_history.append(out)
+            self.dispatch_history.append(
+                {
+                    "episode_id": f"agx_{game_id}_{self.harness.episode_counter:04d}",
+                    "game_id": game_id,
+                    "domain": f"agx_{game_id}",
+                    "preflight_ok": res.preflight_ok,
+                    "promoted_generation": res.promoted_generation,
+                    "avg_act_ms": res.avg_act_ms,
+                    "sparring_net_chips": res.sparring_net_chips,
+                    "head_commit": out["head_commit"],
+                }
+            )
+            return out
+
     def export_audit_bundle(self) -> dict[str, Any]:
         """Export readable memories, reflections, skills, branches, and meta-code diffs for Mentors."""
         with self._lock:
@@ -207,6 +255,7 @@ class UnattendedHarnessService:
                 "sleep_consolidation_cycles": len(self.harness.sleep_reports),
                 "memories": [m.to_dict() for m in self.harness.memory.items],
                 "skills": [s.to_dict() for s in self.harness.skills._skills.values()],
+                "agx_evolved_bots": list(self.agx_history[-30:]),
                 "dispatch_history": list(self.dispatch_history[-50:]),
             }
 
@@ -251,6 +300,16 @@ def create_unattended_http_server(
 
             if route.endswith("/v1/evolution/audit"):
                 self._send_json(service.export_audit_bundle())
+                return
+
+            if route.endswith("/v1/agx/games"):
+                self._send_json(
+                    {
+                        "platform": "https://agx.cool",
+                        "known_public_games": AGX_KNOWN_GAMES,
+                        "unseen_blind_game_discovery": True,
+                    }
+                )
                 return
 
             if route.endswith("/api/state"):
@@ -305,6 +364,14 @@ def create_unattended_http_server(
                     self._send_json({"error": str(exc)}, HTTPStatus.BAD_REQUEST)
                 return
 
+            if route.endswith("/v1/agx/evolve"):
+                try:
+                    out = service.evolve_agx_game(payload)
+                    self._send_json(out)
+                except Exception as exc:
+                    self._send_json({"error": str(exc)}, HTTPStatus.BAD_REQUEST)
+                return
+
             if route.endswith("/api/run_async"):
                 ok, msg = obs_ctrl.start_run_async(payload)
                 self._send_json({"ok": ok, "message": msg}, HTTPStatus.OK if ok else HTTPStatus.CONFLICT)
@@ -343,6 +410,7 @@ def run_modelscope_server(host: str = "0.0.0.0", port: int = 7860) -> None:
     print("  - Health Check:          GET  /health")
     print("  - General Task Dispatch: POST /v1/tasks/dispatch")
     print("  - AGX Game Dispatch:     POST /v1/games/episode")
+    print("  - AGX Live Bot Evolve:   POST /v1/agx/evolve")
     print("  - Mentor Audit Export:   GET  /v1/evolution/audit")
     try:
         server.serve_forever()

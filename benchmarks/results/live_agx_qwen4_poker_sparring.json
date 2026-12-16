@@ -1,0 +1,48 @@
+[
+  {
+    "game_id": "poker",
+    "title": "多人德州扑克",
+    "language": "javascript",
+    "rules_version": "rsi-poker-4.1",
+    "competition_id": "b70f410e-2e0b-5136-8883-2e81f340cb7e",
+    "preflight_ok": true,
+    "avg_act_ms": 0.296,
+    "max_action_bytes": 25,
+    "sparring_net_chips": 450.0,
+    "sparring_bb_per_100": 9.38,
+    "promoted_generation": 1,
+    "rollbacks": 1,
+    "saved_bot_path": "D:\\evogit-harness\\.evogit_state\\live_agx_qwen4\\agx_bots\\poker_agent.js",
+    "saved_bundle_zip": "",
+    "online_submission": null,
+    "rationale": "Add position-aware postflop aggression with c-betting on favorable boards, bluff frequency from BTN/CO, pot-control sizing by street, wider preflop open-raise ranges in late position, and better draw evaluation including gutshot detection.",
+    "evolved_code_preview": "/* METHOD\nCategory: Position-aware tight-aggressive with c-bet and bluff layers.\nApproach: Preflop Chen-style scoring with positional range widening. Postflop\nuses made-hand strength, board texture, position, and pot geometry for sizing.\nIncludes c-bet on dry/unconnected boards, controlled bluffs from late position,\nand street-appropriate bet sizing. All raises consult legal/canRaise.\nEND */\nfunction pR(c){return'23456789TJQKA'.indexOf(c[0])+2}\nfunction pSuit(c){return c[1]}\nfunction pPreflop(v){\n  const r1=pR(v.me.cards[0]),r2=pR(v.me.cards[1]);\n  const hi=Math.max(r1,r2),lo=Math.min(r1,r2);\n  let s=hi===14?10:hi===13?8:hi===12?7:hi===11?6:hi/2;\n  if(r1===r2)return Math.max(5,s*2);\n  const g=hi-lo-1;\n  const pen=g<=0?0:g===1?1:g===2?2:g===3?4:5;\n  const suited=v.me.cards[0][1]===v.me.cards[1][1];\n  s+=suited?2:0;s-=pen;\n  if(g<=1&&hi<12)s+=1;\n  if(suited&&g<=2&&hi>=10)s+=1;\n  return s;\n}\nfunction pHasStr(ranks){\n  const p=new Set(ranks);if(p.has(14))p.add(1);\n  let run=0;for(let r=1;r<=14;r++){run=p.has(r)?run+1:0;if(run>=5)return true;}return false;\n}\nfunction pMade(v){\n  const cards=v.me.cards.concat(v.board);\n  const cnt={},suit={};\n  for(const c of cards){const r=pR(c);cnt[r]=",
+    "rounds_log": [
+      {
+        "round": 1,
+        "promoted": true,
+        "preflight_ok": true,
+        "avg_act_ms": 0.296,
+        "sparring": {
+          "ok": true,
+          "hands_played": 48,
+          "net_chips": 450,
+          "bb_per_100": 9.375
+        },
+        "rationale": "Add position-aware postflop aggression with c-betting on favorable boards, bluff frequency from BTN/CO, pot-control sizing by street, wider preflop open-raise ranges in late position, and better draw evaluation including gutshot detection."
+      },
+      {
+        "round": 2,
+        "promoted": false,
+        "preflight_ok": true,
+        "sparring": {
+          "ok": true,
+          "hands_played": 48,
+          "net_chips": -9650,
+          "bb_per_100": -201.04166666666666
+        },
+        "reason": "Underperformed champion in duplicate sparring (-9650 < +450)"
+      }
+    ]
+  }
+]

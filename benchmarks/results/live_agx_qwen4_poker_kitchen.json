@@ -1,0 +1,85 @@
+[
+  {
+    "game_id": "poker",
+    "title": "多人德州扑克",
+    "language": "javascript",
+    "rules_version": "rsi-poker-4.1",
+    "competition_id": "b70f410e-2e0b-5136-8883-2e81f340cb7e",
+    "preflight_ok": true,
+    "avg_act_ms": 0.301,
+    "max_action_bytes": 25,
+    "sparring_net_chips": 0.0,
+    "sparring_bb_per_100": 0.0,
+    "promoted_generation": 2,
+    "rollbacks": 1,
+    "saved_bot_path": "D:\\evogit-harness\\.evogit_state\\live_agx_qwen4\\agx_bots\\poker_agent.js",
+    "saved_bundle_zip": "",
+    "online_submission": null,
+    "rationale": "Added C-bet on favorable boards, pot-control sizing for medium hands, draw equity vs pot odds, tighter preflop with position-aware thresholds, and improved raise sizing (pot fraction). Reduced marginal-call frequency while maintaining value-raise aggression.",
+    "evolved_code_preview": "/* METHOD\nCategory: Tight-aggressive with pot control and C-betting.\nApproach: Preflop Chen-style scoring with position gates; postflop strength\nwith draw equity, C-bet logic, and pot-fraction sizing. Stateless, fast.\nEND */\n\nfunction p4Rank(c){return'23456789TJQKA'.indexOf(c[0])+2}\n\nfunction p4Preflop(view){\n  const f=p4Rank(view.me.cards[0]),s=p4Rank(view.me.cards[1]);\n  const hi=Math.max(f,s),lo=Math.min(f,s);\n  let base=hi===14?10:hi===13?8:hi===12?7:hi===11?6:hi/2;\n  if(f===s)return Math.max(5,base*2);\n  const gap=hi-lo-1;\n  const pen=gap<=0?0:gap===1?1:gap===2?2:gap===3?4:5;\n  return base+(view.me.cards[0][1]===view.me.cards[1][1]?2:0)-pen+(gap<=1&&hi<12?1:0);\n}\n\nfunction p4HasStraight(ranks){\n  const p=new Set(ranks);if(p.has(14))p.add(1);\n  let run=0;for(let r=1;r<=14;r++){run=p.has(r)?run+1:0;if(run>=5)return true;}return false;\n}\n\nfunction p4Made(view){\n  const cards=view.me.cards.concat(view.board);\n  const counts={},suits={};\n  for(const c of cards){const r=p4Rank(c);counts[r]=(counts[r]||0)+1;(suits[c[1]]=suits[c[1]]||[]).push(r);}\n  const groups=Object.values(counts).sort((a,b)=>b-a);\n  const flushR=Object.values(suits).find(r=>r.length>=5);\n  const straight=p4HasStra",
+    "rounds_log": [
+      {
+        "round": 1,
+        "promoted": false,
+        "preflight_ok": true,
+        "sparring": {
+          "ok": true,
+          "hands_played": 48,
+          "net_chips": -300,
+          "bb_per_100": -6.25
+        },
+        "reason": "Underperformed champion in duplicate sparring (-300 < +0)"
+      },
+      {
+        "round": 2,
+        "promoted": true,
+        "preflight_ok": true,
+        "avg_act_ms": 0.301,
+        "sparring": {
+          "ok": true,
+          "hands_played": 48,
+          "net_chips": 0,
+          "bb_per_100": 0
+        },
+        "rationale": "Added C-bet on favorable boards, pot-control sizing for medium hands, draw equity vs pot odds, tighter preflop with position-aware thresholds, and improved raise sizing (pot fraction). Reduced marginal-call frequency while maintaining value-raise aggression."
+      }
+    ]
+  },
+  {
+    "game_id": "kitchen",
+    "title": "多人合作厨房",
+    "language": "python",
+    "rules_version": "rsi-kitchen-3.3",
+    "competition_id": "6aa216ea-b537-59c3-bbf5-2f39e6f89ce5",
+    "preflight_ok": true,
+    "avg_act_ms": 0.013,
+    "max_action_bytes": 18,
+    "sparring_net_chips": null,
+    "sparring_bb_per_100": null,
+    "promoted_generation": 2,
+    "rollbacks": 0,
+    "saved_bot_path": "D:\\evogit-harness\\.evogit_state\\live_agx_qwen4\\agx_bots\\kitchen_agent.py",
+    "saved_bundle_zip": "D:\\evogit-harness\\.evogit_state\\live_agx_qwen4\\agx_bots\\kitchen_bundle.zip",
+    "online_submission": null,
+    "rationale": "Added full cooking pipeline (pot→stove→plate→pass), dirty plate washing, order urgency scoring, cached BFS paths, smarter seat coordination via role assignment, fire response without extinguisher grab delay, and throw support for cross-kitchen relay.",
+    "evolved_code_preview": "# METHOD STATEMENT\n# Category: rule-based multi-recipe kitchen bot\n# Approach: State-machine chef with cached paths, order-driven priorities, full cooking pipeline.\n# Coordination: Role-based seat assignment + tick stagger for contested actions.\n# END\nfrom collections import deque\nimport math\n\nRECIPES = {\n    \"田园沙拉\": {\"tomato:chopped\", \"cabbage:chopped\"},\n    \"番茄浓汤\": {\"tomato:raw\", \"tomato:raw\", \"onion:raw\"},\n    \"洋葱蘑菇汤\": {\"onion:raw\", \"mushroom:raw\"},\n    \"香煎虾饭\": {\"shrimp:chopped\", \"rice:cooked\"},\n    \"港湾拼盘\": {\"fish:cooked\", \"tomato:chopped\", \"cabbage:chopped\"}\n}\nSRC = {\"tomato\":\"T\",\"cabbage\":\"L\",\"onion\":\"O\",\"mushroom\":\"M\",\"shrimp\":\"S\",\"rice\":\"R\",\"fish\":\"F\"}\nWALK = set(\".PCYTO\")\n\ndef _bfs(sx, sy, gx, gy, rows):\n    if abs(sx-gx)+abs(sy-gy)<=1: return None\n    q,seen=deque([(sx,sy)]),{(sx,sy)}\n    while q:\n        x,y=q.popleft()\n        for dx,dy in((1,0),(0,1),(-1,0),(0,-1)):\n            nx,ny=x+dx,y+dy\n            if(nx,ny)not in seen and 0<=ny<len(rows)and 0<=nx<len(rows[ny])and rows[ny][nx]in WALK:\n                seen.add((nx,ny))\n                if abs(nx-gx)+abs(ny-gy)<=1: return(nx,ny)\n                q.append((nx,ny))\n    return None\n\ndef act(o):\n    me,rows=o[\"me\"],o[\"le",
+    "rounds_log": [
+      {
+        "round": 1,
+        "promoted": true,
+        "preflight_ok": true,
+        "avg_act_ms": 0.007,
+        "sparring": null,
+        "rationale": "Auto-repaired pre-flight error."
+      },
+      {
+        "round": 2,
+        "promoted": true,
+        "preflight_ok": true,
+        "avg_act_ms": 0.013,
+        "sparring": null,
+        "rationale": "Added full cooking pipeline (pot→stove→plate→pass), dirty plate washing, order urgency scoring, cached BFS paths, smarter seat coordination via role assignment, fire response without extinguisher grab delay, and throw support for cross-kitchen relay."
+      }
+    ]
+  }
+]

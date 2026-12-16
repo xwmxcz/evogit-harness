@@ -42,9 +42,9 @@
 ### 三、已完成原型进展与魔搭托管推进计划
 
 - **当前已完成（详见开源仓库）**：
-  1. 完成 `EvoGit-Harness` 七大核心模块、代码级元模块热替换与回滚引擎、公平性空白状态审计器（`evogit audit`）；
-  2. 完成面向魔搭创空间（ModelScope Studio `:7860`）的标准无人值守服务端 `app.py`（提供 `/v1/tasks/dispatch`、`/v1/games/episode`、`/v1/evolution/audit` 及供评委审查记忆、复盘记录与自身代码演进 Diff 的只读监控面板），并内置兼容 `HKUDS/Game-Anything`（`ga_env` 动态 `action_mask`）的适配器；
-  3. **真实魔搭模型实测与跨领域消融验证**：已在魔搭 `api-inference` 上使用真实冻结模型 **`Qwen/Qwen4-35B-A3B`** 跑通跨领域闭环（模型在零人工干预下自主编写并通过单元测试入库 `compute_patch_token` 等 3 项 Python 技能，同类任务得分从前段 `0.450` 提升至后段 `+1.280`，盲测新游戏胜率 `100%`），同时完成小/中/大三尺寸完整消融与故障注入自动回滚实验。
+  1. 完成 `EvoGit-Harness` 七大核心模块、代码级元模块热替换与回滚引擎、长程任务断点续跑与研究/表格分析工具集、公平性空白状态审计器（`evogit audit`，21 项单元与集成测试全绿）；
+  2. 完成面向魔搭创空间（ModelScope Studio `:7860`）的标准无人值守服务端 `app.py`（提供 `/v1/tasks/dispatch`、`/v1/games/episode`、`/v1/agx/evolve`、`/v1/evolution/audit` 及只读监控面板），**并已直连 `https://agx.cool/api/v1` 打通全部 7 款公开赛游戏（`tank`、`poker`、`fps`、`kitchen`、`rts`、`racing`、`mcai`）及盲测新游戏动态发现协议**（支持 QuickJS 二阶段幂等提交、Python ZIP 打包与在线版本原子回退、`training.jsonl` 故障轨迹解析及本地子进程延迟/字节上限 Pre-Flight 门禁）；
+  3. **真实魔搭模型（`Qwen/Qwen4-35B-A3B`）与 `agx.cool` 在线实测验证**：在魔搭 `api-inference` 上跑通跨领域赛季（均值 `+0.773` vs 冻结基线 `+0.598`，提升 `+29.3%`，零人工干预下自主合成并通过单元测试入库 `compute_patch_token` 等 Python 技能）；在 `agx.cool` 实盘规范上 **7/7 游戏全部通过本地 Pre-Flight**，共享同一记忆进化出的德州扑克 QuickJS Bot 在 48 手同牌复式对抗中净胜官方紧凶基准 **`+450` 筹码（`+9.4 BB/100`）** 并自动回滚劣化变异，同时生成通过 `<20ms` / `<2,736B` 校验的 `mcai` 与 `kitchen` 参赛 ZIP 包。
 - **立项后推进计划**：
   1. **开题阶段**：将服务正式部署至魔搭创空间 / Agent 智能工坊，按官方公布的接口规范跑通样例通用任务流与至少 1 款 `agx.cool` 公开游戏；
   2. **阶段检查前**：全量打通 7 款 AGX 公开游戏与通用任务流，在官方指定的三个规模开源模型上开展无人干预长程压力联调，校准可读记忆、复盘记录与金丝雀回退灵敏度；

@@ -1,0 +1,79 @@
+[
+  {
+    "game_id": "tank",
+    "title": "多人坦克大战",
+    "language": "javascript",
+    "rules_version": "rsi-tank-3.1",
+    "competition_id": "4e549814-238e-529f-a048-6dc71fadd109",
+    "preflight_ok": true,
+    "avg_act_ms": 0.608,
+    "max_action_bytes": 130,
+    "errors": []
+  },
+  {
+    "game_id": "poker",
+    "title": "多人德州扑克",
+    "language": "javascript",
+    "rules_version": "rsi-poker-4.1",
+    "competition_id": "b70f410e-2e0b-5136-8883-2e81f340cb7e",
+    "preflight_ok": true,
+    "avg_act_ms": 0.224,
+    "max_action_bytes": 25,
+    "errors": []
+  },
+  {
+    "game_id": "fps",
+    "title": "多人枪战：爆破模式",
+    "language": "python",
+    "rules_version": "rsi-fps-5.5",
+    "competition_id": "2a97f94f-816a-52b7-b4b8-5925db160245",
+    "preflight_ok": true,
+    "avg_act_ms": 0.017,
+    "max_action_bytes": 101,
+    "errors": []
+  },
+  {
+    "game_id": "kitchen",
+    "title": "多人合作厨房",
+    "language": "python",
+    "rules_version": "rsi-kitchen-3.3",
+    "competition_id": "6aa216ea-b537-59c3-bbf5-2f39e6f89ce5",
+    "preflight_ok": true,
+    "avg_act_ms": 0.007,
+    "max_action_bytes": 18,
+    "errors": []
+  },
+  {
+    "game_id": "rts",
+    "title": "多人即时战略",
+    "language": "python",
+    "rules_version": "rsi-rts-3.4",
+    "competition_id": "49417eab-c022-53ad-b143-ac4baadcdf5f",
+    "preflight_ok": true,
+    "avg_act_ms": 0.007,
+    "max_action_bytes": 54,
+    "errors": []
+  },
+  {
+    "game_id": "racing",
+    "title": "多人赛车",
+    "language": "python",
+    "rules_version": "rsi-racing-4.4",
+    "competition_id": "1eb91364-950b-5725-aa4b-3501b16860ec",
+    "preflight_ok": true,
+    "avg_act_ms": 0.017,
+    "max_action_bytes": 144,
+    "errors": []
+  },
+  {
+    "game_id": "mcai",
+    "title": "起床战争",
+    "language": "python",
+    "rules_version": "rsi-mcai-self-engine-1.0",
+    "competition_id": "11466c0a-1bc8-5033-b8d1-93b67b4dd02a",
+    "preflight_ok": true,
+    "avg_act_ms": 0.003,
+    "max_action_bytes": 46,
+    "errors": []
+  }
+]
